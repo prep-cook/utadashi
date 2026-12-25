@@ -373,6 +373,29 @@ test "of two browsers with the song the one of the bridge's process counts" {
     try bench.expect("a", 20_100, 180_000, 100);
 }
 
+test "by process, lengths a second apart are one song and any further apart are not" {
+    // The length believed is the browser's once it is paired.
+    for ([_]struct { Ms, Ms }{ .{ 201_000, 201_000 }, .{ 201_001, 200_000 } }) |case| {
+        const length, const believed = case;
+        var bench: Bench = .{};
+        defer bench.deinit();
+        // Titles that differ leave the process and the length to tell.
+        try bench.tell(plasma, .{ .title = "a", .length = 200_000, .process = 1 }, 0);
+        try bench.tell(chrome, .{ .title = "page", .length = length }, 0);
+        try std.testing.expectEqual(believed, bench.tracker.followed().?.believed().duration);
+    }
+}
+
+test "a browser is not paired until it has told a position" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    try bench.tell(plasma, .{ .title = "a", .position = 900_000 }, 0);
+    try bench.tracker.apply(try bench.tracker.add(chrome), .{ .status = .playing, .track = .{ .title = "a" } }, 0);
+    try std.testing.expectEqualStrings(plasma, bench.tracker.timing().?.name);
+    try bench.tell(chrome, .{ .title = "a", .position = 1000 }, 500);
+    try std.testing.expectEqualStrings(chrome, bench.tracker.timing().?.name);
+}
+
 test "in a playlist the bridge adds up, a pause under the page's title keeps the browser counting" {
     var bench: Bench = .{};
     defer bench.deinit();
