@@ -353,6 +353,33 @@ pub const menu_grid = 4;
 /// How much smaller than the menu the shape is that casts the shadow, on each side.
 pub const menu_shadow_inset = 2;
 
+// The list of the lines of a song, a pane of the menu's surface with rows of the menu's.
+pub const lines_width = 360;
+/// Rows seen at once.
+pub const lines_shown = 9;
+pub const lines_heading = 34;
+pub const lines_heading_text = 13;
+/// Of the heading's text below its top.
+pub const lines_heading_baseline = 22;
+/// Of the heading and the mark, times the text's own opacity.
+pub const lines_muted = 0.6;
+pub const lines_mark_text = small_minimum;
+/// Of the mark's text below the top of its row.
+pub const lines_mark_baseline = 18;
+/// Between a row's text and the mark beside it.
+pub const lines_mark_gap = menu_text_inset;
+/// The room the rows leave at the right for the scroll mark.
+pub const lines_thumb_room = 8;
+/// From the right edge of the list to the left edge of the scroll mark.
+pub const lines_thumb_inset = 8;
+pub const lines_thumb_width = 3;
+pub const lines_thumb_radius = 1.5;
+/// Above and below the run of the scroll mark.
+pub const lines_thumb_end = 2;
+/// The shortest it gets, however long the song.
+pub const lines_thumb_min = 16;
+pub const lines_thumb_alpha = 0.3;
+
 // The name of the button under the pointer, on a small pane of the menu's surface.
 pub const label_height = menu_row;
 pub const label_radius = menu_row_radius;

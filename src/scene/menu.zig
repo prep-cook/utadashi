@@ -95,6 +95,7 @@ pub const Menu = struct {
                 .end => self.step(null, items.len - 1),
             },
             .placed => |at| self.start = at,
+            .wheel => {},
             .closed => self.open = false,
         }
         return null;

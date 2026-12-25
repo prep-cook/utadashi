@@ -99,3 +99,13 @@ pub fn besideBar(spots: paint.Spots, more: paint.Rect) overlay.PopupFrom {
         .beside = .{ .height = @round(spots.bar.height + 2 * paint.label_gap), .up = !barUnder(spots) },
     };
 }
+
+/// Where the list of a song's lines, `width` wide, opens from: under the card and centred on
+/// it, or above where there is no room below.
+pub fn underCard(card: overlay.Rect, width: u32) overlay.PopupFrom {
+    const gap = paint.label_gap;
+    return .{
+        .at = .{ .x = @as(f64, @floatFromInt(card.x)) + (@as(f64, @floatFromInt(card.width)) - @as(f64, @floatFromInt(width))) / 2, .y = @as(f64, @floatFromInt(card.y)) - gap },
+        .beside = .{ .height = card.height + 2 * gap, .up = false },
+    };
+}

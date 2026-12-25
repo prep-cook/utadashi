@@ -47,6 +47,8 @@ pub const App = struct {
     scene: scene.Scene,
     tray: control.Tray,
     menu: scene.Menu = .{},
+    /// The other popup there is, so that at most one of the two is open.
+    list: scene.Lines = .{},
     /// The window that waits for the token asked for.
     opening: windows.Window = .settings,
     locked: bool,
@@ -65,6 +67,7 @@ pub const App = struct {
         self.kwin.stop(self.connection);
         self.appearance.stop(self.connection);
         self.tray.stop();
+        self.list.close();
         self.scene.deinit();
         self.current.deinit();
         self.follower.deinit();
@@ -94,7 +97,7 @@ pub const App = struct {
         self.updateTray();
         try self.tellWindows();
         try self.draw();
-        try self.drawMenu();
+        try self.drawPopup();
         // Null: the overlay has events, which the next turn takes.
         const wayland = try self.surface.prepare() orelse return;
         try self.wait(wayland);
@@ -269,6 +272,7 @@ pub const App = struct {
             },
             .settings => try self.openFromPanel(.settings),
             .wrong => try self.refuseLyrics(),
+            .from_line => try self.openList(),
             .earlier => try self.shift(.earlier),
             .later => try self.shift(.later),
             .reset_timing => try self.shift(.reset),
@@ -301,26 +305,71 @@ pub const App = struct {
 
     /// Opens it, or closes the one there is.
     fn openMenu(self: *App, from: overlay.PopupFrom, serial: u32) !void {
-        if (self.menu.open) return self.closeMenu();
+        if (self.menu.open) return self.closePopup();
         if (self.surface.dragging()) return;
+        self.closePopup();
         const outline = self.menu.begin(self.menuState(), self.appearance.dark);
         try self.surface.openPopup(outline.size, outline.card, from, serial);
         self.menu.open = self.surface.popup != null;
     }
 
-    fn closeMenu(self: *App) void {
-        self.surface.closePopup();
-        self.menu.open = false;
+    /// Opens the list of the song's lines under the card.
+    fn openList(self: *App) !void {
+        if (self.surface.dragging()) return;
+        self.closePopup();
+        const lyrics = switch (self.current.lyrics) {
+            .found => |found| found,
+            .searching, .missing, .offline => return,
+        };
+        const from = self.scene.underCard() orelse return;
+        const outline = try self.list.begin(self.gpa, .{ .lines = lyrics.lines, .line = self.shownLine(), .number = self.current.sequence + self.current.answers, .language = self.menuState().language, .dark = self.appearance.dark }) orelse return;
+        try self.surface.openPopup(outline.size, outline.card, from, self.surface.pressSerial());
+        if (self.surface.popup == null) self.list.close();
     }
 
-    /// Draws the open menu when it has changed, and closes it when the panel cannot have one.
-    fn drawMenu(self: *App) !void {
+    /// The line of the lyrics that the panel shows.
+    fn shownLine(self: *App) ?usize {
+        const view = self.current.at(self.follower.position(bus.monotonicMs())).view;
+        return if (view == .lyric) view.lyric.line else null;
+    }
+
+    fn closePopup(self: *App) void {
+        self.surface.closePopup();
+        self.menu.open = false;
+        self.list.close();
+    }
+
+    /// Draws the open menu or list when it has changed, and closes it when the panel cannot
+    /// have it any more.
+    fn drawPopup(self: *App) !void {
         const popup = if (self.surface.popup) |*popup| popup else return;
-        if (self.hidden or self.locked or !self.menu.follow(self.menuState(), self.current.sequence + self.current.answers, self.appearance.dark)) return self.closeMenu();
+        const state = self.menuState();
+        const number = self.current.sequence + self.current.answers;
         const scale = popup.scale;
-        if (!popup.hasRoom() or !self.menu.stale(scale)) return;
-        try popup.present(self.surface, &self.menu, scene.Menu.draw);
-        self.menu.presented(scale);
+        if (self.list.open) {
+            // Locked from the tray it stays, as it opens from there too.
+            if (!state.song or !self.list.follow(number, state.language, self.appearance.dark, self.shownLine())) return self.closePopup();
+            if (!popup.hasRoom() or !self.list.stale(scale)) return;
+            try popup.present(self.surface, &self.list, scene.Lines.draw);
+            self.list.presented(scale, bus.monotonicMs());
+        } else {
+            if (self.hidden or self.locked or !self.menu.follow(state, number, self.appearance.dark)) return self.closePopup();
+            if (!popup.hasRoom() or !self.menu.stale(scale)) return;
+            try popup.present(self.surface, &self.menu, scene.Menu.draw);
+            self.menu.presented(scale);
+        }
+    }
+
+    fn takePopup(self: *App, event: overlay.PopupEvent) !void {
+        if (self.list.open) {
+            const answer = self.list.take(event, bus.monotonicMs()) orelse return;
+            self.closePopup();
+            if (answer == .choose) try self.startFrom(answer.choose);
+        } else {
+            const answer = self.menu.take(event) orelse return;
+            self.closePopup();
+            if (answer == .choose) try self.choose(answer.choose);
+        }
     }
 
     fn takeEvents(self: *App) !void {
@@ -333,10 +382,7 @@ pub const App = struct {
             // Each ends the wait, and what has changed is drawn then.
             .frame, .output_changed => {},
             .token => |token| try self.openWindow(self.opening, token),
-            .popup => |on_menu| if (self.menu.take(on_menu)) |answer| {
-                self.closeMenu();
-                if (answer == .choose) try self.choose(answer.choose);
-            },
+            .popup => |on_popup| try self.takePopup(on_popup),
             .scale_changed, .blur_changed => self.scene.redraw(),
         };
         self.surface.setCursor(self.scene.cursor());
@@ -388,6 +434,13 @@ pub const App = struct {
 
     fn shift(self: *App, direction: session.Direction) !void {
         const adjusted = self.current.adjust(direction, bus.monotonicMs()) orelse return;
+        try self.jobs.adjust(self.current.track.?, adjusted.song, adjusted.adjustment);
+    }
+
+    /// The person says line `index` is being sung.
+    fn startFrom(self: *App, index: usize) !void {
+        const now = bus.monotonicMs();
+        const adjusted = self.current.startFrom(index, self.follower.position(now), now) orelse return;
         try self.jobs.adjust(self.current.track.?, adjusted.song, adjusted.adjustment);
     }
 

@@ -49,12 +49,9 @@ pub const Menu = struct {
     /// Fills a canvas made for the surface of `place`, with the row `hot` highlighted.
     pub fn draw(self: Menu, canvas: types.Canvas, card: types.Size, hot: ?usize, dark: bool) void {
         const colors: tokens.MenuColors = .of(dark);
-        const target = c.cairo_image_surface_create_for_data(canvas.pixels.ptr, c.CAIRO_FORMAT_ARGB32, @intCast(canvas.width), @intCast(canvas.height), @intCast(canvas.stride)).?;
-        defer c.cairo_surface_destroy(target);
-        const pen: Pen = .{ .cr = c.cairo_create(target).?, .scale = canvas.scale };
-        defer c.cairo_destroy(pen.cr);
         const box = boxOf(card);
-        pen.paintCard(canvas, box, tokens.menu_radius, colors);
+        const pen: Pen = .onCard(canvas, box, tokens.menu_radius, colors);
+        defer pen.deinit();
 
         var line = self.newLine();
         defer line.deinit();
@@ -63,7 +60,7 @@ pub const Menu = struct {
             at.x += box.x;
             at.y += box.y;
             switch (row) {
-                .rule => pen.fill(.{ .x = at.x + tokens.menu_text_inset, .y = at.y + tokens.menu_rule_margin, .width = at.width - 2 * tokens.menu_text_inset, .height = tokens.hairline }, 0, colors.rule),
+                .rule => pen.rule(at, colors.rule),
                 .entry => |entry| {
                     if (index == hot) pen.fill(at, tokens.menu_row_radius, colors.highlight);
                     var color = colors.text;
@@ -113,12 +110,9 @@ pub const Label = struct {
     /// Fills a canvas made for the surface of `place`.
     pub fn draw(self: Label, canvas: types.Canvas, card: types.Size, dark: bool) void {
         const colors: tokens.MenuColors = .of(dark);
-        const target = c.cairo_image_surface_create_for_data(canvas.pixels.ptr, c.CAIRO_FORMAT_ARGB32, @intCast(canvas.width), @intCast(canvas.height), @intCast(canvas.stride)).?;
-        defer c.cairo_surface_destroy(target);
-        const pen: Pen = .{ .cr = c.cairo_create(target).?, .scale = canvas.scale };
-        defer c.cairo_destroy(pen.cr);
         const box = boxOf(card);
-        pen.paintCard(canvas, box, tokens.label_radius, colors);
+        const pen: Pen = .onCard(canvas, box, tokens.label_radius, colors);
+        defer pen.deinit();
         var line = self.newLine();
         defer line.deinit();
         line.set(self.text, label_font);
@@ -153,7 +147,7 @@ pub fn beside(size: types.Size, button: Rect, strip: Rect, under: bool, area: ty
 /// Of a menu or a label on its surface.
 pub const Placed = struct { surface: types.Size, x: u32, y: u32 };
 
-fn placed(card: types.Size) Placed {
+pub fn placed(card: types.Size) Placed {
     return .{
         .surface = .{
             .width = std.mem.alignForward(u32, card.width + 2 * tokens.menu_margin_x, tokens.menu_grid),
@@ -164,18 +158,37 @@ fn placed(card: types.Size) Placed {
     };
 }
 
-fn boxOf(card: types.Size) Rect {
+pub fn boxOf(card: types.Size) Rect {
     return .{ .x = tokens.menu_margin_x, .y = tokens.menu_margin_top, .width = @floatFromInt(card.width), .height = @floatFromInt(card.height) };
 }
 
 /// The system's, not the one of the lyrics.
-const font: @import("line.zig").Font = .{ .family = "sans-serif", .size = tokens.menu_text, .weight = c.PANGO_WEIGHT_NORMAL, .tracking = 0 };
+pub const font: @import("line.zig").Font = .{ .family = "sans-serif", .size = tokens.menu_text, .weight = c.PANGO_WEIGHT_NORMAL, .tracking = 0 };
 const label_font: @import("line.zig").Font = .{ .family = "sans-serif", .size = tokens.label_text, .weight = c.PANGO_WEIGHT_NORMAL, .tracking = 0 };
 
 /// Draws in buffer pixels, with every straight edge on one.
-const Pen = struct {
+pub const Pen = struct {
     cr: *c.cairo_t,
     scale: f64,
+
+    /// Draws on the canvas of a menu, a label or a list, which begins with the card at `box`.
+    pub fn onCard(canvas: types.Canvas, box: Rect, radius: f64, colors: tokens.MenuColors) Pen {
+        const target = c.cairo_image_surface_create_for_data(canvas.pixels.ptr, c.CAIRO_FORMAT_ARGB32, @intCast(canvas.width), @intCast(canvas.height), @intCast(canvas.stride)).?;
+        // The context holds on to it.
+        defer c.cairo_surface_destroy(target);
+        const self: Pen = .{ .cr = c.cairo_create(target).?, .scale = canvas.scale };
+        self.paintCard(canvas, box, radius, colors);
+        return self;
+    }
+
+    pub fn deinit(self: Pen) void {
+        c.cairo_destroy(self.cr);
+    }
+
+    /// The line of a separator whose rows are `at`.
+    pub fn rule(self: Pen, at: Rect, color: tokens.Color) void {
+        self.fill(.{ .x = at.x + tokens.menu_text_inset, .y = at.y + tokens.menu_rule_margin, .width = at.width - 2 * tokens.menu_text_inset, .height = tokens.hairline }, 0, color);
+    }
 
     fn on(self: Pen, length: f64) f64 {
         return @round(length * self.scale);
@@ -188,13 +201,13 @@ const Pen = struct {
         shapes.roundedPath(self.cr, x, y, @max(self.on(box.x + box.width) - x, 1), @max(self.on(box.y + box.height) - y, 1), radius * self.scale);
     }
 
-    fn fill(self: Pen, box: Rect, radius: f64, color: tokens.Color) void {
+    pub fn fill(self: Pen, box: Rect, radius: f64, color: tokens.Color) void {
         shapes.setColor(self.cr, color);
         self.path(box, radius);
         c.cairo_fill(self.cr);
     }
 
-    fn write(self: Pen, line: *Line, x: f64, baseline: f64, color: tokens.Color) void {
+    pub fn write(self: Pen, line: *Line, x: f64, baseline: f64, color: tokens.Color) void {
         shapes.setColor(self.cr, color);
         c.cairo_save(self.cr);
         defer c.cairo_restore(self.cr);

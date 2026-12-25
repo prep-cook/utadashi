@@ -12,6 +12,7 @@ const identify = @import("identity.zig").identify;
 const labels = @import("label.zig");
 const places = @import("places.zig");
 pub const Menu = @import("menu.zig").Menu;
+pub const Lines = @import("lines.zig").Lines;
 
 const Ms = types.Ms;
 /// How long the lock of a freshly locked panel shows by itself before it fades.
@@ -180,6 +181,12 @@ pub const Scene = struct {
     pub fn besideBar(self: *const Scene) ?overlay.PopupFrom {
         const last = self.last orelse return null;
         return places.besideBar(last.spots, places.openButtons(last.panel, last.spots).get(.more) orelse return null);
+    }
+
+    /// Where the list of the song's lines opens from.
+    pub fn underCard(self: *const Scene) ?overlay.PopupFrom {
+        const last = self.last orelse return null;
+        return places.underCard(last.layout.card, Lines.width);
     }
 
     pub fn redraw(self: *Scene) void {
@@ -583,5 +590,6 @@ test {
     _ = @import("tests.zig");
     _ = @import("context_tests.zig");
     _ = @import("menu_tests.zig");
+    _ = @import("lines_tests.zig");
     _ = @import("bar_tests.zig");
 }

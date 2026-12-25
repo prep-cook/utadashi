@@ -200,11 +200,14 @@ fn onAxisSource(_: ?*anyopaque, _: ?*c.wl_pointer, _: u32) callconv(.c) void {}
 fn onAxisStop(_: ?*anyopaque, _: ?*c.wl_pointer, _: u32, _: u32) callconv(.c) void {}
 
 fn endScroll(owner: *Overlay) void {
-    // Over the menu the wheel is not the panel's, not even short of a step.
-    if (owner.popup != null) owner.pointer.scroll = .{};
+    const over_popup = if (owner.popup) |popup| popup.inside else false;
+    // While there is a popup the wheel is not the panel's, not even short of a step.
+    if (owner.popup != null and !over_popup) owner.pointer.scroll = .{};
     const steps = owner.pointer.scroll.end();
+    if (steps == 0) return;
+    if (over_popup) return owner.emit(.{ .popup = .{ .wheel = steps } });
     // A drag places the card by the size it had when it began.
-    if (steps != 0 and owner.pointer.inside and owner.pointer.drag == null) owner.emit(.{ .scrolled = steps });
+    if (owner.popup == null and owner.pointer.inside and owner.pointer.drag == null) owner.emit(.{ .scrolled = steps });
 }
 
 fn onMoveApplied(data: ?*anyopaque, callback: ?*c.wl_callback, _: u32) callconv(.c) void {

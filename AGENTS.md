@@ -30,7 +30,7 @@ utadashi floats synced lyrics over a Wayland desktop. It is one resident Zig 0.1
 | `link` | The socket between the two programs and its messages | `types`, `preferences` | none |
 | `windows` | Starting the settings program, what its messages change, and what it is told | `types`, `preferences`, `session`, `worker`, `link` | none |
 | `startup` | Signals, the paths of the program's files, and what was saved, before there is a panel | `types`, `preferences`, `bus`, `store`, `worker` | none |
-| `scene` | What the panel and its menu show, hover and buttons, animations, input region, when to redraw | `types`, `text`, `menu`, `session`, `paint`, `overlay` | none |
+| `scene` | What the panel, its menu and the list of lines show, hover and buttons, animations, input region, when to redraw | `types`, `text`, `menu`, `session`, `paint`, `overlay` | none |
 | `main` | Wiring and the poll loop | all | none |
 
 - The main thread draws and handles Wayland and D-Bus. The worker thread does file, network and database work.

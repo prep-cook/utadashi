@@ -208,6 +208,29 @@ test "the fill moves on within a millisecond, at the speed of playback" {
     try testing.expectApproxEqAbs(@as(f32, 0.5005), moving.view.lyric.sung.fraction, 1e-6);
 }
 
+test "starting from a line shifts the lyrics so that it begins now, to a step" {
+    var session: Session = .init(testing.allocator);
+    defer session.deinit();
+    try testing.expectEqual(null, session.startFrom(0, 0, 0));
+    try shown(&session);
+    session.lyrics.found.lines = &.{ .{ .start = 1000, .end = 2000, .text = "la" }, .{ .start = 30_000, .end = 31_000, .text = "li" } };
+    // Without a position nothing changes.
+    try testing.expectEqual(null, session.startFrom(1, null, 0));
+    try testing.expectEqual(0, session.adjustment());
+    try testing.expectEqual(null, session.notice(0));
+
+    session.overall = 300;
+    // 30 000 - 300 - 12 345 = 17 355, to the nearest 100.
+    const adjusted = session.startFrom(1, 12_345, 10).?;
+    try testing.expectEqual(17_400, adjusted.adjustment);
+    try testing.expectEqualStrings("7", adjusted.song.id);
+    try testing.expectEqual(1, session.at(12_345).view.lyric.line);
+    try testing.expectEqualDeep(Notice{ .said = .{ .adjustment = 17_400 }, .left = notice_ms }, session.notice(10).?);
+    // It is the same while paused, and an earlier line makes it later.
+    try testing.expectEqual(17_400, session.startFrom(1, 12_345, 20).?.adjustment);
+    try testing.expectEqual(-11_600, session.startFrom(0, 12_345, 20).?.adjustment);
+}
+
 test "earlier and later shift the lyrics at once and say so for a moment" {
     var session: Session = .init(testing.allocator);
     defer session.deinit();

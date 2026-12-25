@@ -5,7 +5,7 @@ const std = @import("std");
 const text = @import("text");
 
 /// What a person can choose. `toggle`, showing or hiding, is a click on the tray's icon.
-pub const Choice = enum { show, hide, toggle, lock, unlock, search, wrong, earlier, later, reset_timing, next_output, reset_position, settings, quit };
+pub const Choice = enum { show, hide, toggle, lock, unlock, search, wrong, from_line, earlier, later, reset_timing, next_output, reset_position, settings, quit };
 
 /// What the entries depend on.
 pub const State = struct {
@@ -31,6 +31,7 @@ pub const Item = enum(i32) {
     song_rule,
     search,
     wrong,
+    from_line,
     earlier,
     later,
     reset_timing,
@@ -48,6 +49,7 @@ pub const Item = enum(i32) {
             .lock => if (state.locked) .menu_unlock else .menu_lock,
             .search => .menu_search,
             .wrong => .menu_wrong,
+            .from_line => .menu_from_line,
             .earlier => .menu_earlier,
             .later => .menu_later,
             .reset_timing => .menu_reset_timing,
@@ -63,7 +65,7 @@ pub const Item = enum(i32) {
     pub fn enabled(self: Item, state: State) bool {
         return switch (self) {
             .search => state.playing,
-            .wrong, .earlier, .later => state.song,
+            .wrong, .from_line, .earlier, .later => state.song,
             .reset_timing => state.song and state.shifted,
             .next_output => state.several_screens,
             else => true,
@@ -78,6 +80,7 @@ pub const Item = enum(i32) {
             .lock => if (state.locked) .unlock else .lock,
             .search => .search,
             .wrong => .wrong,
+            .from_line => .from_line,
             .earlier => .earlier,
             .later => .later,
             .reset_timing => .reset_timing,
@@ -106,10 +109,10 @@ fn expectItems(state: State, expected: []const u8) !void {
 }
 
 test "the menu's order and words follow the state" {
-    try expectItems(.{ .language = .zh_tw, .playing = true, .song = true, .shifted = true, .several_screens = true }, "隱藏歌詞\n鎖定\n-\n選擇歌詞…\n更換歌詞\n提前 0.1 秒\n延後 0.1 秒\n重設歌詞時間\n-\n移至下一個螢幕\n重設位置\n設定…\n-\n結束\n");
+    try expectItems(.{ .language = .zh_tw, .playing = true, .song = true, .shifted = true, .several_screens = true }, "隱藏歌詞\n鎖定\n-\n選擇歌詞…\n更換歌詞\n從這句開始…\n提前 0.1 秒\n延後 0.1 秒\n重設歌詞時間\n-\n移至下一個螢幕\n重設位置\n設定…\n-\n結束\n");
     // A song without lyrics, or a hidden panel: only choosing them is left.
-    try expectItems(.{ .language = .en, .playing = true }, "Hide lyrics\nLock\n-\nChoose lyrics…\nTry other lyrics (off)\nEarlier by 0.1 s (off)\nLater by 0.1 s (off)\nReset lyrics timing (off)\n-\nMove to next screen (off)\nReset position\nSettings…\n-\nQuit\n");
-    try expectItems(.{ .language = .zh_tw, .hidden = true, .locked = true }, "顯示歌詞\n解除鎖定\n-\n選擇歌詞… (off)\n更換歌詞 (off)\n提前 0.1 秒 (off)\n延後 0.1 秒 (off)\n重設歌詞時間 (off)\n-\n移至下一個螢幕 (off)\n重設位置\n設定…\n-\n結束\n");
+    try expectItems(.{ .language = .en, .playing = true }, "Hide lyrics\nLock\n-\nChoose lyrics…\nTry other lyrics (off)\nStart from this line… (off)\nEarlier by 0.1 s (off)\nLater by 0.1 s (off)\nReset lyrics timing (off)\n-\nMove to next screen (off)\nReset position\nSettings…\n-\nQuit\n");
+    try expectItems(.{ .language = .zh_tw, .hidden = true, .locked = true }, "顯示歌詞\n解除鎖定\n-\n選擇歌詞… (off)\n更換歌詞 (off)\n從這句開始… (off)\n提前 0.1 秒 (off)\n延後 0.1 秒 (off)\n重設歌詞時間 (off)\n-\n移至下一個螢幕 (off)\n重設位置\n設定…\n-\n結束\n");
 }
 
 test "a click asks for what the item reads, and an item that is off for nothing" {

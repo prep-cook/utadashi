@@ -50,15 +50,15 @@ test "the menu is as wide as its longest text in every language, and has the row
     for (std.enums.values(text.Language)) |language| {
         var on: Menu = .{};
         const outline = on.begin(.{ .language = language, .playing = true, .song = true }, true);
-        try testing.expectEqual(343, outline.card.height);
+        try testing.expectEqual(371, outline.card.height);
         const wide: f64 = @floatFromInt(outline.card.width);
         try testing.expect(wide > 130 and wide < 240);
-        // Eleven rows of 28 and three rules of 9, 4 from the edges.
+        // Twelve rows of 28 and three rules of 9, 4 from the edges.
         try point(&on, .{ .x = 4, .y = 4 });
         try testing.expectEqual(.visibility, lit(&on).?);
-        try point(&on, .{ .x = wide - 4.5, .y = 338.5 });
+        try point(&on, .{ .x = wide - 4.5, .y = 366.5 });
         try testing.expectEqual(.quit, lit(&on).?);
-        for ([_]overlay.Point{ .{ .x = 3.5, .y = 10 }, .{ .x = 10, .y = 3.5 }, .{ .x = wide - 4, .y = 10 }, .{ .x = 10, .y = 339 }, .{ .x = 10, .y = 64.5 }, .{ .x = -20, .y = 10 } }) |off| {
+        for ([_]overlay.Point{ .{ .x = 3.5, .y = 10 }, .{ .x = 10, .y = 3.5 }, .{ .x = wide - 4, .y = 10 }, .{ .x = 10, .y = 367 }, .{ .x = 10, .y = 64.5 }, .{ .x = -20, .y = 10 } }) |off| {
             try point(&on, off);
             try testing.expectEqual(null, lit(&on));
         }
@@ -175,7 +175,7 @@ test "other lyrics or another song take back a press on an entry about the song,
         try testing.expect(on.follow(song, 2, true));
         const answer = button(&on, overlay.left_button, false);
         switch (item) {
-            .search, .wrong, .earlier, .later, .reset_timing => try testing.expectEqual(null, answer),
+            .search, .wrong, .from_line, .earlier, .later, .reset_timing => try testing.expectEqual(null, answer),
             else => try testing.expectEqualDeep(Menu.Answer{ .choose = wanted }, answer.?),
         }
         // A press made after it counts.
@@ -289,12 +289,6 @@ test "the menu takes the place of a left button held meanwhile, and a locked pan
     try testing.expectEqual(null, scene.button(tests.buttonCenter(&scene, .lock), overlay.right_button, true));
 }
 
-fn pixelAt(canvas: types.Canvas, x: f64, y: f64) u32 {
-    const column: usize = @trunc(x * canvas.scale);
-    const row: usize = @trunc(y * canvas.scale);
-    return std.mem.bytesAsSlice(u32, canvas.pixels[row * canvas.stride ..])[column];
-}
-
 test "the picture has the menu's colours, its highlight, and disabled text that is fainter" {
     for ([_]f64{ 1, 1.25, 1.5, 2 }) |scale| for ([_]bool{ true, false }) |dark| {
         var on: Menu = .{};
@@ -312,18 +306,18 @@ test "the picture has the menu's colours, its highlight, and disabled text that 
         const y: f64 = @floatFromInt(outline.card.y);
         const wide: f64 = @floatFromInt(outline.card.width);
         const card: u32 = if (dark) 0xff2c2c30 else 0xffffffff;
-        try testing.expectEqual(card, pixelAt(canvas, x + wide - 20, y + 18));
-        const hot = pixelAt(canvas, x + wide - 20, y + 46);
+        try testing.expectEqual(card, tests.pixelAt(canvas, x + wide - 20, y + 18));
+        const hot = tests.pixelAt(canvas, x + wide - 20, y + 46);
         try testing.expect(hot != card and hot >> 24 == 0xff);
-        try testing.expectEqual(0, pixelAt(canvas, 0, 0));
+        try testing.expectEqual(0, tests.pixelAt(canvas, 0, 0));
         // Its shadow, and more of it below than above.
-        const below = pixelAt(canvas, x + wide / 2, y + 315 + 4) >> 24;
-        try testing.expect(below > pixelAt(canvas, x + wide / 2, y - 4) >> 24 and below > 0x10);
+        const below = tests.pixelAt(canvas, x + wide / 2, y + 343 + 4) >> 24;
+        try testing.expect(below > tests.pixelAt(canvas, x + wide / 2, y - 4) >> 24 and below > 0x10);
         // The farthest a pixel of the text goes from the card, for one entry and another.
         var reached: [2]u32 = @splat(0);
         for (&reached, [_]menu.Item{ .search, .wrong }) |*most, item| {
             for (0..40) |across| for (0..24) |down| {
-                const pixel = pixelAt(canvas, x + 16 + @as(f64, @floatFromInt(across)), y + middleOf(item).y - 12 + @as(f64, @floatFromInt(down)));
+                const pixel = tests.pixelAt(canvas, x + 16 + @as(f64, @floatFromInt(across)), y + middleOf(item).y - 12 + @as(f64, @floatFromInt(down)));
                 const green = pixel >> 8 & 0xff;
                 most.* = @max(most.*, if (dark) green - 0x2c else 0xff - green);
             };

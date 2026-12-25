@@ -390,6 +390,23 @@ test "with every buffer held the menu waits for one" {
     try testing.expect(popup.hasRoom());
 }
 
+test "the wheel over the popup is told to it, in whole steps" {
+    var menu: Menu = undefined;
+    try menu.init();
+    defer menu.deinit();
+    try menu.open(0, 0);
+    const listener = pace.listenerOf(c.struct_wl_pointer_listener, .pointer);
+    const mouse = proxyOf(c.wl_pointer, .pointer);
+    menu.enter(38, 50);
+    _ = menu.next();
+    for (0..4) |_| {
+        listener.axis_value120.?(menu.desk.panel, mouse, c.WL_POINTER_AXIS_VERTICAL_SCROLL, 30);
+        listener.frame.?(menu.desk.panel, mouse);
+    }
+    try testing.expectEqual(overlay.PopupEvent{ .wheel = -1 }, menu.next().?);
+    try testing.expectEqual(null, menu.next());
+}
+
 test "the wheel over the panel does nothing while the menu is open" {
     var menu: Menu = undefined;
     try menu.init();

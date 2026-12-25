@@ -367,10 +367,18 @@ pub const Overlay = struct {
         self.popup = try Popup.create(self, size, card, start, serial) orelse return;
     }
 
+    /// Of the last press of a button or a key, on the strength of which a popup is opened
+    /// by what was not told one.
+    pub fn pressSerial(self: *const Overlay) u32 {
+        return self.pointer.press_serial;
+    }
+
     /// Does nothing without one. No `closed` event follows.
     pub fn closePopup(self: *Overlay) void {
         if (self.popup) |*popup| popup.destroy();
         self.popup = null;
+        // What it was short of a step is not the panel's.
+        self.pointer.scroll = .{};
     }
 
     /// The popup is gone by another's doing.

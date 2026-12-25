@@ -579,3 +579,10 @@ test "another font or language is a new picture, though nothing else changed" {
     try testing.expect(try step(&scene, paused, 2000) != null);
     try testing.expectEqual(null, try step(&scene, paused, 3000));
 }
+
+/// The colour of the pixel at a place in logical pixels.
+pub fn pixelAt(canvas: types.Canvas, x: f64, y: f64) u32 {
+    const column: usize = @trunc(x * canvas.scale);
+    const row: usize = @trunc(y * canvas.scale);
+    return std.mem.bytesAsSlice(u32, canvas.pixels[row * canvas.stride ..])[column];
+}

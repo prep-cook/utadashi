@@ -288,9 +288,29 @@ pub const Session = struct {
             .later => lyrics.adjustment -= step_ms,
             .reset => lyrics.adjustment = 0,
         }
+        return self.shiftSet(song, lyrics.adjustment, now);
+    }
+
+    /// Shifts the lyrics shown so that line `index` starts at `position`, to the nearest
+    /// step. Null without lyrics to shift, or while the player has told no position.
+    pub fn startFrom(self: *Session, index: usize, position: ?Ms, now: Ms) ?Adjusted {
+        const playing = position orelse return null;
+        const lyrics = switch (self.lyrics) {
+            .found => |*found| found,
+            .searching, .missing, .offline => return null,
+        };
+        const song = lyrics.song orelse return null;
+        // `at` shows the position shifted by both.
+        const exact = lyrics.lines[index].start - self.overall - playing;
+        lyrics.adjustment = @divFloor(exact + step_ms / 2, step_ms) * step_ms;
+        return self.shiftSet(song, lyrics.adjustment, now);
+    }
+
+    /// Tells the new shift for a moment.
+    fn shiftSet(self: *Session, song: types.SongId, shift: Ms, now: Ms) Adjusted {
         self.resized = null;
         self.notice_until = now + notice_ms;
-        return .{ .song = song, .adjustment = lyrics.adjustment };
+        return .{ .song = song, .adjustment = shift };
     }
 
     /// The size `steps` of the wheel make of `size`, which is told for a moment.

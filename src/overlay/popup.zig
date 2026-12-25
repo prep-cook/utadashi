@@ -28,6 +28,8 @@ pub const Event = union(enum) {
     /// Where `pointer` said last.
     button: struct { code: u32, pressed: bool },
     key: Key,
+    /// The wheel was turned over it: steps, up positive.
+    wheel: i32,
     /// The compositor dismissed it, there was a press elsewhere, or the panel's surface is gone.
     closed,
 };
@@ -313,6 +315,8 @@ fn onKey(data: ?*anyopaque, _: ?*c.wl_keyboard, serial: u32, _: u32, code: u32, 
     const key = keyOf(code) orelse return;
     // A window opened by it may take the focus.
     owner.pointer.serial = serial;
+    // A popup that the key opens is opened on its strength.
+    owner.pointer.press_serial = serial;
     owner.emit(.{ .popup = .{ .key = key } });
 }
 

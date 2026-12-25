@@ -20,6 +20,7 @@ pub const Spots = spots_file.Spots;
 pub const Cards = spots_file.Cards;
 pub const bar_room = spots_file.bar_room;
 pub const Menu = @import("menu.zig").Menu;
+pub const Lines = @import("lines.zig").Lines;
 pub const Label = @import("menu.zig").Label;
 pub const labelBeside = @import("menu.zig").beside;
 /// Between the bar and what stands beside it: a label or the menu.
