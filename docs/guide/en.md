@@ -76,7 +76,8 @@ What you type in the lyric choosing window is searched in the same way. While th
 - Clicks pass through it: run `utadashi unlock`.
 - It keeps waiting while a song plays: run `utadashi probe`. If the song does not appear, the player does not announce it over MPRIS.
 - Wrong lyrics, or none: choose **Choose lyrics…**.
-- Timing is off: use **Earlier by 0.1 s** or **Later by 0.1 s**.
+- Timing is a little off: use **Earlier by 0.1 s** or **Later by 0.1 s**.
+- Timing is off by many seconds, as in a video with an intro: choose **Start from this line…**, then click a line as the singer begins it. The rest follows, and the song keeps it.
 - Messages: utadashi writes them to standard error. Start it from a terminal to read them.
 
 ## Building and testing
