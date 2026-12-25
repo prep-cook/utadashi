@@ -33,12 +33,12 @@ test "a fixed width and the widest one are chosen on the panel's page" {
     try b.init(usual);
     defer b.deinit();
     b.page(2);
-    try testing.expect(b.tester.hasText("65%"));
+    try testing.expect(b.tester.hasText("80%"));
     b.click(left_switch, 0);
     try b.expectCommit(.{ .fixed_width = true });
     try b.focus("Maximum width");
     b.tester.key(.left);
-    try b.expectCommit(.{ .width = 0.64 });
+    try b.expectCommit(.{ .width = 0.79 });
     b.tester.key(.home);
     try b.expectCommit(.{ .width = 0.1 });
     b.tester.key(.end);

@@ -309,7 +309,7 @@ pub const Style = struct {
     /// Of the card's corners, as a part of `size`, 0 (square) to 1.
     radius: f32 = 0.55,
     /// Of the output's width, `width_min` to `width_max`: the widest the card is.
-    width: f32 = 0.65,
+    width: f32 = 0.8,
     /// The card is that wide whatever it shows.
     fixed_width: bool = false,
 

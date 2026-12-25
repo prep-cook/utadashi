@@ -93,7 +93,7 @@ test "a minimum wider than the widest card gives the widest, and nothing goes be
 
 test "the widest card has room for text, its corners and shadow, and is on the output" {
     const margins = 2 * tokens.margin_x;
-    try testing.expectEqual(1248 + margins, paint.widest(.{}, 1920));
+    try testing.expectEqual(1536 + margins, paint.widest(.{}, 1920));
     // Two sides' room and four letters of the size 40.
     try testing.expectEqual(232 + margins, paint.widest(.{ .width = 0.1 }, 640));
     // Round corners and both ends of the shadow take more than small letters do.
