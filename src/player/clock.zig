@@ -12,6 +12,11 @@ const carried_min: Ms = 2000;
 /// How close its first position must be to where the previous track's clock stood.
 const carried_tolerance: Ms = 2000;
 
+/// A player whose position moves at each poll and then repeats this long has halted: a
+/// browser that waits for data still says that it plays. It moved within 0.73 s otherwise.
+const halt_wait: Ms = 1000;
+/// How many polls in a row must have told a new position for that.
+const lively: u8 = 4;
 /// How near to the length of a pause a jump must be to be that pause.
 const pause_tolerance: Ms = 250;
 
@@ -24,6 +29,11 @@ pub const Clock = struct {
     reported: Ms = 0,
     playing: bool = false,
     rate: f64 = 1,
+    /// How many polls in a row told a new position, up to `lively`, and when the last did.
+    moves: u8 = 0,
+    moved_at: Ms = 0,
+    /// The position stands although the player says that it plays.
+    halted: bool = false,
     /// Where the current song starts on the player's timeline.
     offset: Ms = 0,
     /// Chrome counts a pause as playback once it goes on, until the page tells it the position
@@ -44,8 +54,13 @@ pub const Clock = struct {
 
     fn running(self: Clock, now: Ms) ?Ms {
         const anchor = self.anchor orelse return null;
-        if (!self.playing) return anchor;
+        if (!self.playing or self.halted) return anchor;
         return anchor + self.span(now - self.at);
+    }
+
+    /// How fast the position moves, null while it stands.
+    pub fn speed(self: Clock) ?f64 {
+        return if (self.playing and !self.halted) self.rate else null;
     }
 
     fn rebase(self: *Clock, now: Ms) void {
@@ -57,6 +72,8 @@ pub const Clock = struct {
         if (playing == self.playing) return;
         self.rebase(now);
         self.playing = playing;
+        self.halted = false;
+        self.moved_at = now;
         if (playing) {
             if (self.paused) |since| self.idle += self.span(now - since);
             self.paused = null;
@@ -83,8 +100,18 @@ pub const Clock = struct {
         const previous = self.reported - self.ahead;
         self.reported = raw;
         if (self.playing) {
-            // Coarse players repeat a value while audio runs on.
-            if (report == previous) return;
+            if (report == previous) {
+                // Coarse players repeat a value while audio runs on.
+                if (self.moves < lively) self.moves = 0;
+                if (self.moves == 0 or now - self.moved_at < halt_wait) return;
+                self.halted = true;
+                self.anchor = report;
+                self.at = now;
+                return;
+            }
+            self.moves = if (self.halted) 0 else @min(self.moves + 1, lively);
+            self.moved_at = now;
+            self.halted = false;
             const went_back = report < previous - seek_threshold;
             if (report < estimate and !went_back and estimate - report < stall_lag) return;
         }
@@ -110,6 +137,8 @@ pub const Clock = struct {
         self.anchor = report;
         self.reported = report;
         self.at = now;
+        self.moved_at = now;
+        self.halted = false;
         self.ahead = 0;
         self.idle = 0;
         if (self.paused != null) self.paused = now;
@@ -163,6 +192,43 @@ test "a repeated report neither freezes nor rolls back the clock" {
     var clock = playingAt(10_000);
     for ([_]Ms{ 500, 1000, 3000 }) |now| clock.sample(10_000, now);
     try std.testing.expectEqual(14_000, clock.position(4000));
+}
+
+test "a song that waits for data stands, and goes on with the player" {
+    var clock = playingAt(0);
+    // The song before was told anew at each poll.
+    for (1..6) |i| clock.sample(@intCast(i * 510), @intCast(i * 500));
+    clock.newTrack(0, 3000);
+    for (1..29) |i| clock.sample(0, 3000 + @as(Ms, @intCast(i)) * 500);
+    try std.testing.expectEqual(0, clock.position(17_250));
+    try std.testing.expectEqual(null, clock.speed());
+    clock.sample(300, 17_500);
+    try std.testing.expectEqual(800, clock.position(18_000));
+    try std.testing.expectEqual(1, clock.speed());
+    // It halts the next time too, and a late reply does not hide it.
+    for ([_]Ms{ 18_000, 18_500, 19_000, 20_100 }) |now| clock.sample(now - 17_200, now);
+    clock.sample(2900, 20_600);
+    try std.testing.expectEqual(3400, clock.position(20_600));
+    clock.sample(2900, 21_100);
+    try std.testing.expectEqual(2900, clock.position(21_500));
+}
+
+test "a player that tells its position every second or more does not halt, at half the rate either" {
+    for ([_]Ms{ 1000, 3000 }) |step| {
+        var clock = playingAt(0);
+        for (1..60) |i| {
+            const now: Ms = @intCast(i * 500);
+            clock.sample(@divFloor(now, step) * step, now);
+            try std.testing.expectEqual(now, clock.position(now));
+        }
+        clock.setRate(0.5, 29_500);
+        for (60..120) |i| {
+            const now: Ms = @intCast(i * 500);
+            const place = 29_500 + @divFloor(now - 29_500, 2);
+            clock.sample(@divFloor(place, step) * step, now);
+            try std.testing.expectEqual(place, clock.position(now));
+        }
+    }
 }
 
 test "a coarse report that trails the estimate is ignored" {

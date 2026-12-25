@@ -531,12 +531,13 @@ const App = struct {
         // One reading of the clocks for the picture and for when it changes next.
         const microseconds = bus.monotonicUs();
         const now = @divFloor(microseconds, 1000);
+        // `playing` found a followed player.
         const playing = self.follower.playing();
+        const rate = if (playing) self.follower.tracker.timing().?.clock.speed() else null;
         const shown = self.current.show(.{
             .now = now,
             .position = self.follower.position(now),
-            // `playing` found a followed player.
-            .rate = if (playing) self.follower.tracker.timing().?.clock.rate else null,
+            .rate = rate,
             .part = @as(f64, @floatFromInt(microseconds - now * 1000)) / 1000,
         });
         self.due = null;
