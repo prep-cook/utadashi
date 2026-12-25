@@ -205,7 +205,7 @@ pub const Harness = struct {
         for (0..5000) |_| {
             try self.turn();
             if (track == null or self.current.lyrics != .searching) return;
-            _ = try std.posix.poll(&.{}, 1);
+            try testing.io.sleep(.fromMilliseconds(1), .awake);
         }
         return error.NotLookedUp;
     }
@@ -215,7 +215,7 @@ pub const Harness = struct {
         for (0..5000) |_| {
             try self.turn();
             if (self.current.inUse()) |used| if (std.mem.eql(u8, used.id, expected.id)) return;
-            _ = try std.posix.poll(&.{}, 1);
+            try testing.io.sleep(.fromMilliseconds(1), .awake);
         }
         return error.NotInUse;
     }
@@ -293,7 +293,7 @@ fn settled(h: *Harness) !link.Client {
     message.deinit();
     for (0..20) |_| {
         try h.turn();
-        if (h.windows.system.blur == null) _ = try std.posix.poll(&.{}, 50);
+        if (h.windows.system.blur == null) try testing.io.sleep(.fromMilliseconds(50), .awake);
         var fds = [_]std.posix.pollfd{client.pollfd()};
         _ = try std.posix.poll(&fds, 0);
         try client.handle(fds[0].revents);
@@ -311,7 +311,7 @@ test "the window's request to put the panel back at its first place is passed on
     try client.send(.reset_position);
     for (0..60) |_| {
         try h.turn();
-        _ = try std.posix.poll(&.{}, 1);
+        try testing.io.sleep(.fromMilliseconds(1), .awake);
     }
     try testing.expectEqual(1, h.resets);
 }
@@ -419,12 +419,12 @@ fn expectStarted(h: *Harness, expected: []const u8) !void {
     var buffer: [256]u8 = undefined;
     var told: []const u8 = "";
     for (0..300) |_| {
-        _ = try std.posix.poll(&.{}, 10);
+        try testing.io.sleep(.fromMilliseconds(10), .awake);
         told = h.tmp.dir.readFile(io, "started", &buffer) catch "";
         if (told.len >= expected.len) break;
     }
     // Time for one start too many.
-    _ = try std.posix.poll(&.{}, 100);
+    try testing.io.sleep(.fromMilliseconds(100), .awake);
     told = try h.tmp.dir.readFile(io, "started", &buffer);
     try testing.expectEqualStrings(expected, told);
 }

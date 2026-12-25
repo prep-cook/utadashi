@@ -29,9 +29,11 @@ pub const Connection = struct {
     /// Closes it after what waits to be sent, for which a program that does not read gets no
     /// more than `theme.farewell` tries.
     pub fn finish(self: *Connection) void {
+        // No descriptor, only the time. An empty slice has no valid address, which some kernels refuse.
+        var none = [_]std.posix.pollfd{.{ .fd = -1, .events = 0, .revents = 0 }};
         for (0..theme.farewell) |_| {
             if (!self.flush()) break;
-            _ = std.posix.poll(&.{}, theme.resend) catch break;
+            _ = std.posix.poll(&none, theme.resend) catch break;
         }
         self.close();
     }

@@ -72,7 +72,7 @@ fn written(directory: std.Io.Dir, name: []const u8, buffer: []u8) ![]const u8 {
     for (0..500) |_| {
         return directory.readFile(testing.io, name, buffer) catch |err| switch (err) {
             error.FileNotFound => {
-                _ = try std.posix.poll(&.{}, 10);
+                try testing.io.sleep(.fromMilliseconds(10), .awake);
                 continue;
             },
             else => return err,

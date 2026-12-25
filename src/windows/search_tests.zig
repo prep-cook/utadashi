@@ -135,7 +135,7 @@ test "a file that cannot be used is answered with the reason, and one that can i
     h.playing = b;
     for (0..100) |_| {
         try h.turn();
-        _ = try std.posix.poll(&.{}, 1);
+        try testing.io.sleep(.fromMilliseconds(1), .awake);
     }
     try testing.expectEqual(null, h.current.inUse());
     h.playing = a;
