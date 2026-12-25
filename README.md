@@ -4,7 +4,7 @@
 
 <p align="center">Desktop lyrics for KDE Plasma on Wayland that light up as the song is sung.</p>
 
-<p align="center"><b>English</b> · <a href="README.zh-Hans.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a></p>
+<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>
 
 <p align="center">Test version 0.1.0-beta.1, tried on KDE Plasma with an x86_64 computer only. Report problems under <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>.</p>
 

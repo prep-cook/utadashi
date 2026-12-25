@@ -1,6 +1,6 @@
 # utadashi 使用指南
 
-[返回 README](../../README.zh-Hans.md)
+[返回 README](../../README.zh-CN.md)
 
 ## 运行环境
 

@@ -1,6 +1,6 @@
 # utadashi 使用指南
 
-[回到 README](../../README.zh-Hant.md)
+[回到 README](../../README.zh-TW.md)
 
 ## 需求
 
