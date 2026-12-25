@@ -9,6 +9,16 @@ pub const Error = error{ InvalidUtf8, NoTimedLines, OutOfMemory };
 
 /// The last line has no successor to end it.
 const last_line_ms = 5000;
+/// A plain line does not tell when it ends. One this long, and this many times the usual
+/// line, has a wait without words after it. It is then given twice the usual time to be
+/// sung: in 73 songs with word times that cut few lines short, and late is better.
+const wait_min_ms = 12_000;
+const wait_ratio = 2.5;
+const sung_ratio = 2;
+/// A long line gets more, but its bytes say little where scripts are mixed.
+const sung_ratio_max = 3;
+/// Fewer lines do not tell what is usual.
+const usual_from = 9;
 /// A shift beyond this is junk, not a correction.
 const max_offset_ms = 60_000;
 /// Far more than any song has. Every time tag of a line copies its words, so a
@@ -51,7 +61,33 @@ pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!types.Lyrics {
     std.mem.sort(Entry, entries.items, {}, startsBefore);
     const lines = try buildLines(arena.allocator(), entries.items, offset);
     if (lines.len == 0) return error.NoTimedLines;
+    try endBeforeWaits(scratch.allocator(), lines);
     return .{ .arena = arena.state, .lines = lines };
+}
+
+/// Ends the plain lines that would otherwise last through a wait without words.
+fn endBeforeWaits(scratch: std.mem.Allocator, lines: []types.Line) !void {
+    if (lines.len < usual_from) return;
+    const spans = try scratch.alloc(f64, lines.len - 1);
+    const paces = try scratch.alloc(f64, lines.len - 1);
+    for (lines[0 .. lines.len - 1], lines[1..], spans, paces) |line, next, *span, *pace| {
+        span.* = @floatFromInt(next.start - line.start);
+        pace.* = span.* / @as(f64, @floatFromInt(line.text.len));
+    }
+    const usual = median(spans);
+    const pace = median(paces);
+    for (lines[0 .. lines.len - 1], lines[1..]) |*line, next| {
+        // A blank line that ends it earlier is to be believed.
+        if (line.words.len > 0 or line.end != next.start or line.end - line.start < wait_min_ms) continue;
+        if (@as(f64, @floatFromInt(line.end - line.start)) < wait_ratio * usual) continue;
+        const sung = sung_ratio * @max(usual, pace * @as(f64, @floatFromInt(line.text.len)));
+        line.end = @min(line.end, line.start + @as(Ms, @intFromFloat(@min(sung, sung_ratio_max * usual))));
+    }
+}
+
+fn median(values: []f64) f64 {
+    std.mem.sort(f64, values, {}, std.sort.asc(f64));
+    return values[values.len / 2];
 }
 
 /// `[offset:+500]`, in milliseconds. A positive value makes the lyrics appear sooner.
@@ -179,7 +215,7 @@ fn startsBefore(_: void, a: Entry, b: Entry) bool {
 }
 
 /// A line ends at the next later time stamp, whether that one has text or not.
-fn buildLines(arena: std.mem.Allocator, entries: []const Entry, offset: Ms) ![]const types.Line {
+fn buildLines(arena: std.mem.Allocator, entries: []const Entry, offset: Ms) ![]types.Line {
     var lines: std.ArrayList(types.Line) = .empty;
     var next: usize = 0;
     var previous: ?Ms = null;
@@ -219,6 +255,27 @@ test "plain lines end where the next starts and the last lasts five seconds" {
         .{ .start = 1300, .end = 3440, .text = "眉目里似哭不似哭" },
         .{ .start = 3440, .end = 8440, .text = "还祈求什么说不出" },
     });
+}
+
+test "a plain line before a long wait ends in time, and only that one" {
+    const song = "[00:00.00]aaaa\n[00:04.00]bbbb\n[00:08.00]cccc\n[00:12.00]dddd\n[01:00.00]eeee\n[01:04.00]ffff\n" ++
+        "[01:13.00]gggg\n[01:17.00]hhhh\n[01:21.00]\n[02:00.00]iiii";
+    var lyrics = try parse(std.testing.allocator, song);
+    defer lyrics.deinit(std.testing.allocator);
+    for ([_]Ms{ 4000, 8000, 12_000, 20_000, 64_000, 73_000, 77_000, 81_000, 125_000 }, lyrics.lines) |end, line| {
+        try std.testing.expectEqual(end, line.end);
+    }
+}
+
+test "a long line gets more time before a wait, up to three times the usual" {
+    const others = "[00:00]lala\n[00:04]lala\n[00:08]lala\n[00:36]lala\n[00:40]lala\n[00:44]lala\n[00:48]lala\n[00:52]lala\n";
+    for ([_]struct { []const u8, Ms }{ .{ "lala", 20_000 }, .{ "lalala", 24_000 }, .{ "ララララ", 24_000 } }) |case| {
+        const song = try std.fmt.allocPrint(std.testing.allocator, "{s}[00:12]{s}", .{ others, case[0] });
+        defer std.testing.allocator.free(song);
+        var lyrics = try parse(std.testing.allocator, song);
+        defer lyrics.deinit(std.testing.allocator);
+        try std.testing.expectEqual(case[1], lyrics.lines[3].end);
+    }
 }
 
 test "several tags on a line and unsorted lines come out in time order" {
