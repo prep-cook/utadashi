@@ -29,7 +29,7 @@ pub const Reader = struct {
     /// the lyrics.
     pub fn find(self: Reader, gpa: std.mem.Allocator, io: std.Io, url: []const u8, refused: []const types.SongId) !?types.Lyrics {
         std.debug.assert(std.Thread.getCurrentId() == self.owner);
-        const ttml = load(gpa, io, url, ".ttml", lyrics_formats.ttml.parse, refused) catch |err| switch (err) {
+        const ttml = load(gpa, io, url, ".ttml", lyrics_formats.payload.parseTtml, refused) catch |err| switch (err) {
             error.OutOfMemory => return err,
             else => null,
         };
@@ -43,7 +43,7 @@ pub const Reader = struct {
         if (!std.fs.path.isAbsolute(path) or std.mem.findScalar(u8, path, 0) != null) return error.InvalidPath;
         const bytes = try readRegularFile(gpa, io, path) orelse return null;
         defer gpa.free(bytes);
-        const parse = if (std.ascii.endsWithIgnoreCase(path, ".ttml")) lyrics_formats.ttml.parse else self.parse;
+        const parse = if (std.ascii.endsWithIgnoreCase(path, ".ttml")) lyrics_formats.payload.parseTtml else self.parse;
         return try parse(gpa, bytes);
     }
 
@@ -220,8 +220,10 @@ test "a file a person points at is usable, or it is said why not" {
     defer gpa.free(large);
     @memset(large, 'a');
     const ttml = "<tt><body><p begin=\"1\" end=\"2\">words</p></body></tt>";
-    const reader: Reader = .init(lyrics_formats.lrc.parse);
+    const reader: Reader = .init(lyrics_formats.payload.parseLrc);
     for ([_]struct { []const u8, []const u8, FileState }{
+        .{ "credits.lrc", "[00:01.00]词：阿岚", .no_timed_lines },
+        .{ "credits.ttml", "<tt><body><p begin=\"1\" end=\"2\">曲：小舟</p></body></tt>", .no_timed_lines },
         .{ "a.lrc", "[00:01.00]a", .usable },
         .{ "a.TTML", ttml, .usable },
         .{ "b.lrc", ttml, .no_timed_lines },

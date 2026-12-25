@@ -58,7 +58,7 @@ pub fn fetch(gpa: std.mem.Allocator, fetcher: http.Fetcher, base: Base, song: ty
 
 /// A reply that is not TTML is an error, such as the page of a network that wants a login.
 fn timesWords(gpa: std.mem.Allocator, body: []const u8) !bool {
-    var parsed = lyrics.ttml.parse(gpa, body) catch |err| switch (err) {
+    var parsed = lyrics.payload.parse(gpa, .{ .format = .ttml, .text = body }) catch |err| switch (err) {
         error.NoTimedLines => return false,
         else => return err,
     };

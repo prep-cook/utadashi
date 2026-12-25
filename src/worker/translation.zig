@@ -21,7 +21,8 @@ pub fn attach(gpa: std.mem.Allocator, found: *types.Lyrics, text: []const u8) er
 
     var arena = found.arena.promote(gpa);
     defer found.arena = arena.state;
-    const lines = try arena.allocator().dupe(types.Line, found.lines);
+    // The credits take their own translations, which then go to no sung line.
+    const lines = try std.mem.concat(arena.allocator(), types.Line, &.{ found.before, found.lines, found.after });
     const given = try gpa.alloc(bool, lines.len);
     defer gpa.free(given);
     @memset(given, false);
@@ -46,7 +47,7 @@ pub fn attach(gpa: std.mem.Allocator, found: *types.Lyrics, text: []const u8) er
             }
         }
     }
-    found.lines = lines;
+    found.lines = lines[found.before.len..][0..found.lines.len];
 }
 
 const testing = std.testing;
@@ -80,4 +81,13 @@ test "one translated line goes to one line, and to the one on its time first" {
     try expectTranslations(close, "[00:01.30]B\n[00:02.00]C\n", &.{ null, "B", "C" });
     try expectTranslations(close, "[00:01.25]B\n", &.{ null, "B", null });
     try expectTranslations(close, "[00:01.20]A\n[00:01.35]B\n", &.{ "A", "B", null });
+}
+
+test "the translation of a credit left out goes to no other line" {
+    var found = try lyrics.payload.parse(testing.allocator, .{ .format = .lrc, .text = "[00:01.00]词：阿岚\n[00:01.30]a\n[00:05.00]b\n[00:05.20]曲：小舟\n" });
+    defer found.deinit(testing.allocator);
+    try attach(testing.allocator, &found, "[00:01.00]Words: Alan\n[00:05.00]B\n[00:05.20]Music: Zhou\n");
+    try testing.expectEqual(2, found.lines.len);
+    try testing.expectEqual(null, found.lines[0].translation);
+    try testing.expectEqualStrings("B", found.lines[1].translation.?);
 }

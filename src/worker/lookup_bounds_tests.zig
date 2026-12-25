@@ -27,6 +27,7 @@ const kugouFound = fixtures.kugouFound;
 const lrclib_search = fixtures.lrclib_search;
 const lrclib_lyrics = fixtures.lrclib_lyrics;
 const lrclib_none = fixtures.lrclib_none;
+const lrclib_one = fixtures.lrclib_one;
 const lrclibSong = fixtures.lrclibSong;
 const playing = fixtures.playing;
 const traditional = fixtures.traditional;
@@ -173,4 +174,16 @@ test "with every source off nothing is asked" {
     bench.sources = .{ .{ .provider = .netease, .enabled = false }, .{ .provider = .kugou, .enabled = false }, .{ .provider = .qqmusic, .enabled = false }, .{ .provider = .lrclib, .enabled = false } };
     bench.replies = &.{ netease_one, netease_words };
     try bench.expectNone(playing, .missing, 0);
+}
+
+test "kept text of nothing but credits counts as no lyrics" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.store.saveLyrics(.{ .provider = .netease, .id = "1" }, .{ .format = .lrc, .text = "[00:01.00]词：阿岚" }, 0);
+    const line: fixtures.Reply = .{ .at = lrclib_lyrics, .body = "{\"syncedLyrics\":\"[00:01.00]line\"}" };
+    bench.replies = &.{ netease_one, kugou_none, lrclib_one, line };
+    var answer = try bench.lookUp(playing);
+    defer answer.lyrics.deinit(testing.allocator);
+    try testing.expectEqual(.lrclib, answer.lyrics.song.?.provider);
 }

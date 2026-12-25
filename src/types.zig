@@ -80,6 +80,9 @@ pub const Line = struct {
 pub const Lyrics = struct {
     arena: std.heap.ArenaAllocator.State,
     lines: []const Line,
+    /// The credits taken off the start and the end: a translation may still name their times.
+    before: []const Line = &.{},
+    after: []const Line = &.{},
     /// Where they are from, its `id` in the arena. Null for lyrics no lookup handed out.
     song: ?SongId = null,
     /// How much earlier than their times the lines are shown.

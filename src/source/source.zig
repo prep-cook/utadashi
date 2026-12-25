@@ -8,6 +8,7 @@ pub const kugou = @import("kugou.zig");
 pub const qqmusic = @import("qqmusic.zig");
 pub const lrclib = @import("lrclib.zig");
 pub const amll = @import("amll.zig");
+pub const singable = @import("shared.zig").singable;
 
 test {
     _ = .{ local, cover, http, netease, kugou, qqmusic, lrclib, amll };

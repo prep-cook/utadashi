@@ -68,7 +68,7 @@ fn run(init: std.process.Init, language: text.Language) !u8 {
     const paths: startup.Paths = try .init(gpa, init.io, environment);
     defer paths.deinit(gpa);
     const locale = text.Locale.from(environment).name();
-    const jobs = try worker.Worker.start(gpa, init.io, paths.database, lyrics.lrc.parse, .{
+    const jobs = try worker.Worker.start(gpa, init.io, paths.database, lyrics.payload.parseLrc, .{
         .locale = locale orelse "",
         .config_home = paths.config_home,
         .program = paths.program,

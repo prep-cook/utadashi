@@ -7,16 +7,30 @@ const yrc = @import("yrc.zig");
 const krc = @import("krc.zig");
 const qrc = @import("qrc.zig");
 const ttml = @import("ttml.zig");
+const credits = @import("credits.zig");
 
 /// Joining the translation to the lines is the worker's job.
 pub fn parse(gpa: std.mem.Allocator, payload: types.Payload) !types.Lyrics {
-    return switch (payload.format) {
+    var found = try switch (payload.format) {
         .lrc => lrc.parse(gpa, payload.text),
         .yrc => yrc.parse(gpa, payload.text),
         .krc => krc.parse(gpa, payload.text),
         .qrc => qrc.parse(gpa, payload.text),
         .ttml => ttml.parse(gpa, payload.text),
     };
+    errdefer found.deinit(gpa);
+    try credits.leaveOut(&found);
+    return found;
+}
+
+/// The text of an `.lrc` file.
+pub fn parseLrc(gpa: std.mem.Allocator, text: []const u8) !types.Lyrics {
+    return parse(gpa, .{ .format = .lrc, .text = text });
+}
+
+/// The text of a `.ttml` file.
+pub fn parseTtml(gpa: std.mem.Allocator, text: []const u8) !types.Lyrics {
+    return parse(gpa, .{ .format = .ttml, .text = text });
 }
 
 const testing = std.testing;

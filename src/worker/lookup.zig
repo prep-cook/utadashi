@@ -492,10 +492,19 @@ pub const Lookup = struct {
 
     pub fn cached(self: *Lookup, song: SongId) ?storage.Cached {
         const store = self.store orelse return null;
-        return store.loadLyrics(self.arena, song, self.now()) catch |err| {
+        const hit = store.loadLyrics(self.arena, song, self.now()) catch |err| {
             std.log.warn("cache not read: {t}", .{err});
             return null;
-        };
+        } orelse return null;
+        // Kept text may hold nothing but credits, which counts as having none.
+        if (hit == .lyrics) {
+            const sung = source.singable(self.arena, hit.lyrics) catch |err| {
+                std.log.warn("cache not read: {t}", .{err});
+                return null;
+            };
+            if (!sung) return .none;
+        }
+        return hit;
     }
 
     pub fn remember(self: *Lookup, song: SongId, payload: ?types.Payload) void {

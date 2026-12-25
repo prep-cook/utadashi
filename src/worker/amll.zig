@@ -21,7 +21,7 @@ const rest_ms: types.Ms = 10 * std.time.ms_per_min;
 pub fn replacement(lookup: *Lookup, song: types.SongId, services: []const u8) !?types.Lyrics {
     if (song.provider != .netease and song.provider != .qqmusic) return null;
     const text = try textOf(lookup, song) orelse return null;
-    var found = try lyrics.ttml.parse(lookup.gpa, text);
+    var found = try lyrics.payload.parse(lookup.gpa, .{ .format = .ttml, .text = text });
     errdefer found.deinit(lookup.gpa);
     for (found.lines) |line| {
         if (line.translation != null) return found;
