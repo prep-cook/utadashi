@@ -113,9 +113,15 @@ pub const Settings = struct {
     sources: Sources = .{ .{ .provider = .netease }, .{ .provider = .kugou }, .{ .provider = .qqmusic }, .{ .provider = .lrclib } },
     language: Language = .system,
 
-    /// What a lookup needs to know.
+    /// What a lookup needs to know. A person who chose a Chinese interface reads that script,
+    /// whatever the system's language.
     pub fn search(self: Settings) Search {
-        return .{ .sources = self.sources, .script = self.script };
+        const script: Script = if (self.script != .system) self.script else switch (self.language) {
+            .zh_tw => .traditional,
+            .zh_cn => .simplified,
+            .system, .en => .system,
+        };
+        return .{ .sources = self.sources, .script = script };
     }
 
     /// How the panel is drawn. The font name is borrowed from `self`.
@@ -307,4 +313,19 @@ test "the style is drawn from the settings, and the system's language stands in 
     try testing.expectError(error.InvalidFont, FontName.from(""));
     try testing.expectError(error.InvalidFont, FontName.from("a\x00b"));
     try testing.expectError(error.InvalidFont, FontName.from(&@as([129]u8, @splat('x'))));
+}
+
+test "a Chinese interface asks for its script, unless one is chosen" {
+    const cases = [_]struct { Script, Language, Script }{
+        .{ .system, .system, .system },
+        .{ .system, .en, .system },
+        .{ .system, .zh_tw, .traditional },
+        .{ .system, .zh_cn, .simplified },
+        .{ .as_is, .zh_tw, .as_is },
+        .{ .simplified, .zh_tw, .simplified },
+    };
+    for (cases) |case| {
+        const settings: Settings = .{ .script = case[0], .language = case[1] };
+        try testing.expectEqual(case[2], settings.search().script);
+    }
 }

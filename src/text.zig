@@ -67,18 +67,48 @@ pub fn get(language: Language, key: Key) [:0]const u8 {
     };
 }
 
-/// The locale of messages, from the three variables as POSIX ranks them. Null when none is set.
-pub fn localeOf(lc_all: ?[]const u8, lc_messages: ?[]const u8, lang: ?[]const u8) ?[]const u8 {
-    return for ([_]?[]const u8{ lc_all, lc_messages, lang }) |variable| {
-        if (variable) |value| {
-            if (value.len > 0) break value;
+/// The variables that say in which language a person reads.
+pub const Locale = struct {
+    /// `LANGUAGE`, a list such as "zh_TW:en". KDE writes the language chosen in its settings
+    /// here and leaves the others to the formats.
+    preferred: ?[]const u8 = null,
+    lc_all: ?[]const u8 = null,
+    lc_messages: ?[]const u8 = null,
+    lang: ?[]const u8 = null,
+
+    pub fn from(environment: *const std.process.Environ.Map) Locale {
+        return .{
+            .preferred = environment.get("LANGUAGE"),
+            .lc_all = environment.get("LC_ALL"),
+            .lc_messages = environment.get("LC_MESSAGES"),
+            .lang = environment.get("LANG"),
+        };
+    }
+
+    /// The locale of messages, ranked as gettext does it. Null when none is set.
+    pub fn name(self: Locale) ?[]const u8 {
+        const base = for ([_]?[]const u8{ self.lc_all, self.lc_messages, self.lang }) |variable| {
+            if (variable) |value| {
+                if (value.len > 0) break value;
+            }
+        } else return null;
+        // Programs that must print the same everywhere are run in the C locale.
+        const plain = base[0 .. std.mem.findAny(u8, base, ".@") orelse base.len];
+        if (std.mem.eql(u8, plain, "C") or std.mem.eql(u8, plain, "POSIX")) return base;
+        var list = std.mem.tokenizeScalar(u8, self.preferred orelse "", ':');
+        // The first language there are words for.
+        while (list.next()) |entry| {
+            var parts = std.mem.tokenizeAny(u8, entry, "_-.@");
+            const code = parts.next() orelse continue;
+            if (std.ascii.eqlIgnoreCase(code, "zh") or std.ascii.eqlIgnoreCase(code, "en")) return entry;
         }
-    } else null;
-}
+        return base;
+    }
+};
 
 /// The language of messages.
-pub fn languageOf(lc_all: ?[]const u8, lc_messages: ?[]const u8, lang: ?[]const u8) Language {
-    const locale = localeOf(lc_all, lc_messages, lang) orelse return .en;
+pub fn languageOf(from: Locale) Language {
+    const locale = from.name() orelse return .en;
     // "zh_TW.UTF-8@modifier"
     const name = locale[0 .. std.mem.findAny(u8, locale, ".@") orelse locale.len];
     var parts = std.mem.splitAny(u8, name, "_-");
@@ -306,7 +336,25 @@ test "the first variable that is set decides the language" {
         .{ null, null, "zh_hant", .zh_tw },
         .{ null, null, "zh_hans_tw", .zh_cn },
     };
-    for (cases) |case| try testing.expectEqual(case[3], languageOf(case[0], case[1], case[2]));
+    for (cases) |case| try testing.expectEqual(case[3], languageOf(.{ .lc_all = case[0], .lc_messages = case[1], .lang = case[2] }));
+}
+
+test "KDE's language, in LANGUAGE, goes before the locale, but not before the C locale" {
+    const cases = [_]struct { Locale, ?[]const u8 }{
+        .{ .{ .preferred = "zh_TW", .lang = "en_AU.UTF-8" }, "zh_TW" },
+        .{ .{ .preferred = "zh_TW:zh:en", .lc_all = "en_US.utf8" }, "zh_TW" },
+        .{ .{ .preferred = "fr:zh_TW:en", .lang = "en_AU.UTF-8" }, "zh_TW" },
+        .{ .{ .preferred = "en:zh_TW", .lang = "zh_TW.UTF-8" }, "en" },
+        .{ .{ .preferred = "fr", .lang = "zh_CN.UTF-8" }, "zh_CN.UTF-8" },
+        .{ .{ .preferred = "", .lang = "zh_CN.UTF-8" }, "zh_CN.UTF-8" },
+        .{ .{ .preferred = ":", .lang = "zh_CN.UTF-8" }, "zh_CN.UTF-8" },
+        .{ .{ .preferred = "zh_TW", .lang = "C.UTF-8" }, "C.UTF-8" },
+        .{ .{ .preferred = "zh_TW" }, null },
+    };
+    for (cases) |case| {
+        const name = case[0].name();
+        if (case[1]) |expected| try testing.expectEqualStrings(expected, name.?) else try testing.expectEqual(null, name);
+    }
 }
 
 test "an adjustment says which way and how far" {

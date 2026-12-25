@@ -389,7 +389,7 @@ pub fn main(init: std.process.Init) !u8 {
         return 1;
     };
     var self: Main = undefined;
-    self.init(init.gpa, init.io, strings.languageOf(env.get("LC_ALL"), env.get("LC_MESSAGES"), env.get("LANG")));
+    self.init(init.gpa, init.io, strings.languageOf(.from(env)));
     defer self.deinit();
     self.config = try configPath(init);
     switch (wanted) {

@@ -20,7 +20,7 @@ const version = @import("build_options").version;
 
 pub fn main(init: std.process.Init) !u8 {
     const environment = init.environ_map;
-    const language = text.languageOf(environment.get("LC_ALL"), environment.get("LC_MESSAGES"), environment.get("LANG"));
+    const language = text.languageOf(.from(environment));
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const action = control.parse(args[1..]) orelse return control.refuse(language, .help);
     switch (action) {
@@ -67,7 +67,7 @@ fn run(init: std.process.Init, language: text.Language) !u8 {
     const environment = init.environ_map;
     const paths: startup.Paths = try .init(gpa, init.io, environment);
     defer paths.deinit(gpa);
-    const locale = text.localeOf(environment.get("LC_ALL"), environment.get("LC_MESSAGES"), environment.get("LANG"));
+    const locale = text.Locale.from(environment).name();
     const jobs = try worker.Worker.start(gpa, init.io, paths.database, lyrics.lrc.parse, .{
         .locale = locale orelse "",
         .config_home = paths.config_home,
@@ -495,7 +495,7 @@ const App = struct {
         self.scene.setLanguage(now.language.resolve(self.system_language));
         // The cache answers for the same song in another script. New sources count
         // from the next lookup on.
-        if (now.script != before.script) {
+        if (now.search().script != before.search().script) {
             if (self.current.again()) |sequence| try self.lookUp(sequence);
         }
     }
