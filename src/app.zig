@@ -358,15 +358,12 @@ pub const App = struct {
             .drag => self.surface.beginDrag(),
             .menu => try self.openMenu(.{ .at = press.at }, press.serial),
             .button => |which| switch (which) {
-                .lock => {
-                    self.locked = !self.locked;
-                    try self.save();
-                },
-                .earlier => try self.shift(.earlier),
-                .later => try self.shift(.later),
+                .lock => try self.choose(if (self.locked) .unlock else .lock),
+                .earlier => try self.choose(.earlier),
+                .later => try self.choose(.later),
                 .search => try self.choose(.search),
-                .quit => self.quit = true,
-                .settings => try self.openFromPanel(.settings),
+                .quit => try self.choose(.quit),
+                .settings => try self.choose(.settings),
                 .smaller => if (try self.resize(-1)) self.scene.resizedByBar(self.settings.shown.size),
                 .larger => if (try self.resize(1)) self.scene.resizedByBar(self.settings.shown.size),
                 .more => try self.openMenu(self.scene.besideBar() orelse return, press.serial),
