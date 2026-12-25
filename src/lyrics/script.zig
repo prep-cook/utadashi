@@ -4,7 +4,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const types = @import("types");
 const c = @import("c");
-const hanzi = @import("match/hanzi.zig");
+const hanzi = @import("hanzi");
 
 /// The script a reader wants Chinese shown in.
 pub const Target = enum {

@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const types = @import("types");
+const hanzi = @import("hanzi");
 const selection = @import("selection.zig");
 const tracking = @import("tracker.zig");
 
@@ -67,11 +68,24 @@ pub fn namesPage(player: *tracking.Player, told: tracking.Snapshot) bool {
 
 /// Whether `page` is `title`, alone or before a separator and the name of the site.
 fn continues(page: []const u8, title: []const u8) bool {
-    const rest = std.mem.cutPrefix(u8, page, title) orelse return false;
+    const rest = cutTitle(page, title) orelse return false;
     if (rest.len == 0) return true;
     return for ([_][]const u8{ " - ", " | ", "_" }) |separator| {
         if (std.mem.startsWith(u8, rest, separator)) break true;
     } else false;
+}
+
+/// What follows `title` in `page`, null where that begins otherwise. A site may write one of
+/// them in traditional Chinese and the other in simplified.
+fn cutTitle(page: []const u8, title: []const u8) ?[]const u8 {
+    const pages = std.unicode.Utf8View.init(page) catch return null;
+    const titles = std.unicode.Utf8View.init(title) catch return null;
+    var rest = pages.iterator();
+    var wanted = titles.iterator();
+    while (wanted.nextCodepoint()) |character| {
+        if (hanzi.simplify(rest.nextCodepoint() orelse return null) != hanzi.simplify(character)) return null;
+    }
+    return page[rest.i..];
 }
 
 /// `page` without the number of unread news that a site puts before it.
@@ -161,11 +175,14 @@ test "a browser's title is the bridge's song only as it stands or before a separ
         .{ "(Live) Love", "", false },
         .{ "(10) Love Story", "", false },
         .{ "Love", "y", false },
+        .{ "Lov", "", false },
         .{ "", "", false },
     }) |case| {
         try std.testing.expectEqual(case[2], sameSong(named, .{ .title = case[0], .artist = case[1] }));
     }
     try std.testing.expect(sameSong(.{ .title = "Love" }, named));
+    try std.testing.expect(sameSong(.{ .title = "太原有没有森林" }, .{ .title = "太原有沒有森林 | YouTube Music" }));
+    try std.testing.expect(!sameSong(.{ .title = "太原有没有森林" }, .{ .title = "太原有沒有草原 | YouTube Music" }));
     try std.testing.expect(sameSong(.{ .title = "(1) Love" }, .{ .title = "(1) Love" }));
 }
 
@@ -232,6 +249,15 @@ test "a pause announced by one of the two first leaves the bridge followed" {
     try std.testing.expectEqualStrings(chrome, bench.tracker.timing().?.name);
     bench.tracker.announce(bench.tracker.find(chrome).?, .{ .status = .paused }, 500);
     try bench.expect("a", 1500, null, 9000);
+}
+
+test "a title in either script is one song where the bridge adds up a playlist" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    // As recorded on 2026-12-25: 1:50 into the song, and 5:52 by the bridge.
+    try bench.tell(plasma, .{ .title = "太原有没有森林", .artist = "柳爽", .position = 352_693, .length = 472_275, .process = 1 }, 0);
+    try bench.tell(chrome, .{ .title = "太原有沒有森林 | YouTube Music", .position = 110_013, .length = 416_950 }, 0);
+    try bench.expect("太原有没有森林", 110_013, 416_950, 0);
 }
 
 test "a pause in Chrome neither changes the song nor moves the position" {

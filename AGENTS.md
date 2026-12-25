@@ -13,13 +13,14 @@ utadashi floats synced lyrics over a Wayland desktop. It is one resident Zig 0.1
 |---|---|---|---|
 | `types` | Track, lyrics, line and word values | nothing | none |
 | `text` | Panel, tray and command strings in three languages | nothing | none |
+| `hanzi` | Traditional Chinese characters to simplified, one to one | nothing | none |
 | `menu` | The entries of the menu of the tray and of the panel | `text` | none |
 | `preferences` | The settings a person chooses, one change to them, and previews | `types`, `text` | none |
 | `timeline` | Current line, word and interlude from a time | `types` | none |
-| `lyrics` | Parsing, title matching, script conversion | `types` | expat, opencc |
+| `lyrics` | Parsing, title matching, script conversion | `types`, `hanzi` | expat, opencc |
 | `session` | Current track, sequence number, which lyrics win | `types`, `timeline` | none |
 | `bus` | The D-Bus connection | nothing | libdbus |
-| `player` | Player choice, metadata, playback clock | `types`, `bus` | none |
+| `player` | Player choice, metadata, playback clock | `types`, `bus`, `hanzi` | none |
 | `control` | D-Bus interface, tray, command line, whether the desktop is light or dark | `types`, `text`, `menu`, `bus` | none |
 | `source` | Local files, lyric services and covers | `types`, `lyrics` | libcurl |
 | `store` | Settings, autostart and KWin blur files, cache, choices, offsets, panel state | `types`, `preferences` | SQLite |

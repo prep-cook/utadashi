@@ -2,7 +2,7 @@
 //! that works on it.
 
 const std = @import("std");
-const hanzi = @import("hanzi.zig");
+const hanzi = @import("hanzi");
 
 pub const Folded = struct {
     /// Folded code points. Punctuation stays, so the grammar of a title can still be read.
