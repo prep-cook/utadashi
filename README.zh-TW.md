@@ -47,7 +47,7 @@ Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 裡的 ebuild，已�
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/zh-TW/settings-appearance.webp" alt="設定的外觀頁：預覽下方是字型、大小、文字顏色和背景"></td>
-<td width="50%" valign="top"><img src="docs/screenshots/zh-TW/settings-lyrics.webp" alt="設定的歌詞頁：翻譯、前後句、繁簡轉換和四個歌詞來源的順序"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/zh-TW/settings-lyrics.webp" alt="設定的歌詞頁：翻譯、前後句、繁簡轉換、整體時間和四個歌詞來源的順序"></td>
 </tr>
 </table>
 

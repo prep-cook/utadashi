@@ -25,6 +25,7 @@ Add `~/.local/bin` to your `PATH` to run `utadashi` by name and to start it from
 - Over a gap of 5 seconds or more, the panel counts down to the next line.
 - Chinese lyrics and translations can be converted between Simplified and Traditional.
 - utadashi remembers the lyrics and the timing you chose for each song.
+- If every song is early or late, as with Bluetooth headphones, change **Overall timing** in **Settings…** > **Lyrics**.
 - The lyric choosing window can mark a song as having none (**Mark as having no lyrics**). **Try other lyrics** in the menu drops the ones shown and looks again.
 - For a NetEase or QQ Music song, hand-timed lyrics from AMLL TTML DB are used when it has them.
 - You can switch each source off and change their order in **Settings…** > **Lyrics**.

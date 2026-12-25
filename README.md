@@ -47,7 +47,7 @@ Set the font, colors, background, translation and lyric sources in the settings 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/screenshots/en/settings-appearance.webp" alt="Settings, Appearance page: the preview, then font, size, text colors and background"></td>
-<td width="50%" valign="top"><img src="docs/screenshots/en/settings-lyrics.webp" alt="Settings, Lyrics page: translation, lines around, Chinese script and the order of four lyric sources"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/en/settings-lyrics.webp" alt="Settings, Lyrics page: translation, lines around, Chinese script, overall timing and the order of four lyric sources"></td>
 </tr>
 </table>
 
