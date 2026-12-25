@@ -32,9 +32,21 @@ On Gentoo, use the ebuild in [`packaging/gentoo`](packaging/gentoo), which has b
 3. Point at the panel to see its buttons; right-click it for the menu.
 4. A locked panel lets clicks through. To unlock it, point at it and click the small lock.
 
-<p align="center"><img src="docs/screenshots/en/menu.webp" width="760" alt="The lyric panel with its button bar above it and the right-click menu open"></p>
+<p align="center"><img src="docs/screenshots/en/menu.webp" width="720" alt="The lyric panel with its button bar above it and the right-click menu open"></p>
 
 ## The interface
+
+### Wrong lyrics or wrong timing
+
+- The lyrics belong to another song, or none were found: choose **Choose lyrics…** in the menu, change the title or artist, search again and pick one after a preview. A lyrics file of your own works too.
+- The timing is off by many seconds, as in a video with an intro: choose **Start from this line…** and click a line as the singer begins it. The rest follows.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/en/choose.webp" alt="The Choose lyrics window: the song's cover, four search results and a preview of the lyrics"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/en/from-line.webp" alt="The panel with the open list of the song's lines under it: one line is highlighted, and a lower one is marked Shown now"></td>
+</tr>
+</table>
 
 ### Three backgrounds
 
@@ -53,17 +65,11 @@ Set the font, colors, background, translation and lyric sources in the settings 
 </tr>
 </table>
 
-### Choosing lyrics
-
-When the lyrics are wrong or missing, choose **Choose lyrics…** in the menu: edit the title or artist, search, preview and pick. You can also use a lyric file.
-
-![The Choose lyrics window: the song's cover, four search results and a preview of the lyrics](docs/screenshots/en/choose.webp)
-
 ### The lines before and after
 
 To see what comes next, have the panel show the previous and the next line.
 
-<p align="center"><img src="docs/screenshots/en/context.webp" width="640" alt="The panel with a half sung line in the middle, the line before above it and the next below"></p>
+<p align="center"><img src="docs/screenshots/en/context.webp" width="720" alt="The panel with a half sung line in the middle, the line before above it and the next below"></p>
 
 ## Lyric sources
 

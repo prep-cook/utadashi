@@ -32,9 +32,21 @@ Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 里的 ebuild，已�
 3. 鼠标移到面板上会出现按钮栏，点右键打开菜单。
 4. 锁定后，点击会穿过面板；把鼠标移上去点小锁即可解锁。
 
-<p align="center"><img src="docs/screenshots/zh-CN/menu.webp" width="760" alt="歌词面板、上方的按钮栏和打开的右键菜单"></p>
+<p align="center"><img src="docs/screenshots/zh-CN/menu.webp" width="720" alt="歌词面板、上方的按钮栏和打开的右键菜单"></p>
 
 ## 界面
+
+### 歌词不对或时间不准
+
+- 不是这首歌的歌词，或找不到歌词：在菜单选“选择歌词…”，改歌名或歌手再搜索，预览后挑一份，也可以指定本地歌词文件。
+- 歌词差很多秒，例如视频有片头：选“从这句开始…”，歌手唱到哪一句就点哪一句，整首歌词会一起对齐。
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/zh-CN/choose.webp" alt="选择歌词窗口：歌曲封面、四个搜索结果和歌词预览"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/zh-CN/from-line.webp" alt="面板下方打开的歌词列表：一句被高亮，下面另一句标着“当前显示”"></td>
+</tr>
+</table>
 
 ### 三种背景
 
@@ -53,17 +65,11 @@ Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 里的 ebuild，已�
 </tr>
 </table>
 
-### 选择歌词
-
-歌词不对或找不到时，在菜单选“选择歌词…”：改歌名或歌手再搜索，预览后挑一份。也可以指定本地歌词文件。
-
-![选择歌词窗口：歌曲封面、四个搜索结果和歌词预览](docs/screenshots/zh-CN/choose.webp)
-
 ### 上一句和下一句
 
 想提前看到下一句，可以让面板同时显示前后两句。
 
-<p align="center"><img src="docs/screenshots/zh-CN/context.webp" width="640" alt="面板中间是唱到一半的中文歌词，上下是前一句和下一句"></p>
+<p align="center"><img src="docs/screenshots/zh-CN/context.webp" width="720" alt="面板中间是唱到一半的中文歌词，上下是前一句和下一句"></p>
 
 ## 歌词来源
 

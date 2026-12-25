@@ -32,9 +32,21 @@ Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 裡的 ebuild，已�
 3. 滑鼠移到面板上會出現按鈕列，按右鍵開啟選單。
 4. 鎖定後，點擊會穿過面板；把滑鼠移上去按小鎖頭即可解鎖。
 
-<p align="center"><img src="docs/screenshots/zh-TW/menu.webp" width="760" alt="歌詞面板、上方的按鈕列和打開的右鍵選單"></p>
+<p align="center"><img src="docs/screenshots/zh-TW/menu.webp" width="720" alt="歌詞面板、上方的按鈕列和打開的右鍵選單"></p>
 
 ## 介面
+
+### 歌詞不對或時間不準
+
+- 不是這首歌的歌詞，或找不到歌詞：在選單選「選擇歌詞…」，改歌名或歌手再搜尋，預覽後挑一份，也可以指定本機歌詞檔。
+- 歌詞差很多秒，例如影片有片頭：選「從這句開始…」，歌手唱到哪一句就點哪一句，整首歌詞會一起對齊。
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/screenshots/zh-TW/choose.webp" alt="選擇歌詞視窗：歌曲封面、四個搜尋結果和歌詞預覽"></td>
+<td width="50%" valign="top"><img src="docs/screenshots/zh-TW/from-line.webp" alt="面板下方打開的歌詞清單：一句反白，下面另一句標著「現在顯示」"></td>
+</tr>
+</table>
 
 ### 三種背景
 
@@ -53,17 +65,11 @@ Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 裡的 ebuild，已�
 </tr>
 </table>
 
-### 選擇歌詞
-
-歌詞不對或找不到時，在選單選「選擇歌詞…」：改歌名或歌手再搜尋，預覽後挑一份。也可以指定本機歌詞檔。
-
-![選擇歌詞視窗：歌曲封面、四個搜尋結果和歌詞預覽](docs/screenshots/zh-TW/choose.webp)
-
 ### 上一句和下一句
 
 想先看到下一句，可以讓面板同時顯示前後兩句。
 
-<p align="center"><img src="docs/screenshots/zh-TW/context.webp" width="640" alt="面板中間是唱到一半的中文歌詞，上下是前一句和下一句"></p>
+<p align="center"><img src="docs/screenshots/zh-TW/context.webp" width="720" alt="面板中間是唱到一半的中文歌詞，上下是前一句和下一句"></p>
 
 ## 歌詞來源
 
