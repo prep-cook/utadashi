@@ -21,7 +21,7 @@ zig build -Doptimize=ReleaseSafe --prefix ~/.local
 ~/.local/bin/utadashi
 ```
 
-Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 里的 ebuild，已用 Portage 构建并通过测试。`packaging/arch` 有 Arch Linux 的 `PKGBUILD`，尚未实际试过。
+Gentoo 可以使用 [`packaging/gentoo`](packaging/gentoo) 里的 ebuild，已用 Portage 构建过。`packaging/arch` 有 Arch Linux 的 `PKGBUILD`，尚未实际试过。
 
 ## 快速开始
 

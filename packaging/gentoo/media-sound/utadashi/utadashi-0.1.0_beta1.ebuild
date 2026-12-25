@@ -18,8 +18,8 @@ S="${WORKDIR}/${PN}-${MY_PV}"
 LICENSE="AGPL-3+ Apache-2.0 HPND ISC LGPL-2.1+ MIT Unicode-3.0"
 SLOT="0"
 KEYWORDS="~amd64"
-IUSE="test"
-RESTRICT="!test? ( test )"
+# Some tests compare pixels, which depend on the fonts that are installed.
+RESTRICT="test"
 
 DEPEND="
 	app-i18n/opencc:=
@@ -42,7 +42,6 @@ RDEPEND="
 BDEPEND="
 	>=dev-libs/wayland-protocols-1.45
 	dev-util/wayland-scanner
-	test? ( sys-apps/dbus )
 "
 
 src_install() {

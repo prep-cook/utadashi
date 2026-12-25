@@ -21,7 +21,7 @@ zig build -Doptimize=ReleaseSafe --prefix ~/.local
 ~/.local/bin/utadashi
 ```
 
-On Gentoo, use the ebuild in [`packaging/gentoo`](packaging/gentoo), which Portage builds and tests. `packaging/arch` has a `PKGBUILD` that has not been tried yet.
+On Gentoo, use the ebuild in [`packaging/gentoo`](packaging/gentoo), which has been built with Portage. `packaging/arch` has a `PKGBUILD` that has not been tried yet.
 
 ## Quick start
 
