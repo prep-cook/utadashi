@@ -10,6 +10,8 @@ license=('AGPL-3.0-or-later AND Apache-2.0 AND HPND AND ISC AND LGPL-2.1-or-late
 # The settings program loads GTK, GIO and OpenGL with dlopen.
 depends=('cairo' 'curl' 'dbus' 'expat' 'fontconfig' 'glib2' 'glibc' 'gtk4' 'libglvnd' 'opencc' 'pango' 'sqlite' 'wayland')
 makedepends=('pkgconf' 'wayland-protocols' 'zig>=0.17.1')
+# Some tests measure text.
+checkdepends=('noto-fonts' 'noto-fonts-cjk')
 source=("$url/releases/download/v$_version/$pkgname-$_version.tar.gz")
 sha256sums=('b0c80966626e26c0239ea38fb5474465a9a3a3b447f83160ecc3a26279e6f919')
 

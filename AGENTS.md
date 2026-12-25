@@ -76,6 +76,7 @@ Until 0.1.0 a format may change without a migration, but a database of another v
 
 Run before every commit: `zig build test`, `zig build check` and `zig fmt --check build.zig src tools settings`.
 
+- GitHub runs the same three on every pull request (`.github/workflows/check.yml`). Tests that measure text need Noto Sans and Noto Sans CJK.
 - A test names a behavior and fails when that behavior is removed.
 - Screen lock, monitor changes, blur and audio sync need a person. Report them as unverified until one has checked.
 
