@@ -291,6 +291,13 @@ pub const Session = struct {
         return self.shiftSet(song, lyrics.adjustment, now);
     }
 
+    /// How many of the lines have started, also in a wait that shows none.
+    pub fn started(self: *const Session, position: ?Ms) usize {
+        if (self.lyrics != .found) return 0;
+        const lyrics = self.lyrics.found;
+        return timeline.startedBy(lyrics, (position orelse return 0) + lyrics.adjustment + self.overall);
+    }
+
     /// Shifts the lyrics shown so that line `index` starts at `position`, to the nearest
     /// step. Null without lyrics to shift, or while the player has told no position.
     pub fn startFrom(self: *Session, index: usize, position: ?Ms, now: Ms) ?Adjusted {

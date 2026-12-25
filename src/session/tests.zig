@@ -226,8 +226,10 @@ test "starting from a line shifts the lyrics so that it begins now, to a step" {
     try testing.expectEqualStrings("7", adjusted.song.id);
     try testing.expectEqual(1, session.at(12_345).view.lyric.line);
     try testing.expectEqualDeep(Notice{ .said = .{ .adjustment = 17_400 }, .left = notice_ms }, session.notice(10).?);
-    // It is the same while paused, and an earlier line makes it later.
-    try testing.expectEqual(17_400, session.startFrom(1, 12_345, 20).?.adjustment);
+    // 12 345 + 17 400 + 300 is past the start of both.
+    try testing.expectEqual(2, session.started(12_345));
+    try testing.expectEqual(0, session.started(null));
+    // An earlier line makes it later.
     try testing.expectEqual(-11_600, session.startFrom(0, 12_345, 20).?.adjustment);
 }
 

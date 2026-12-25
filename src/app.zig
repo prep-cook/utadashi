@@ -322,7 +322,7 @@ pub const App = struct {
             .searching, .missing, .offline => return,
         };
         const from = self.scene.underCard() orelse return;
-        const outline = try self.list.begin(self.gpa, .{ .lines = lyrics.lines, .line = self.shownLine(), .number = self.current.sequence + self.current.answers, .language = self.menuState().language, .dark = self.appearance.dark }) orelse return;
+        const outline = try self.list.begin(self.gpa, .{ .lines = lyrics.lines, .line = self.shownLine(), .started = self.current.started(self.follower.position(bus.monotonicMs())), .number = self.current.sequence + self.current.answers, .language = self.menuState().language, .dark = self.appearance.dark }) orelse return;
         try self.surface.openPopup(outline.size, outline.card, from, self.surface.pressSerial());
         if (self.surface.popup == null) self.list.close();
     }
@@ -439,6 +439,8 @@ pub const App = struct {
 
     /// The person says line `index` is being sung.
     fn startFrom(self: *App, index: usize) !void {
+        // The position is of another song when the player has gone on since the last picture.
+        if (!self.current.isPlaying(self.follower.track() orelse return)) return;
         const now = bus.monotonicMs();
         const adjusted = self.current.startFrom(index, self.follower.position(now), now) orelse return;
         try self.jobs.adjust(self.current.track.?, adjusted.song, adjusted.adjustment);

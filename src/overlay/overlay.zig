@@ -364,6 +364,12 @@ pub const Overlay = struct {
     /// Does nothing where the compositor has none.
     pub fn openPopup(self: *Overlay, size: types.Size, card: Rect, start: PopupFrom, serial: u32) Error!void {
         self.closePopup();
+        // What was done on the one before is not for this one.
+        var index: usize = self.events.items.len;
+        while (index > 0) {
+            index -= 1;
+            if (self.events.items[index] == .popup) _ = self.events.orderedRemove(index);
+        }
         self.popup = try Popup.create(self, size, card, start, serial) orelse return;
     }
 

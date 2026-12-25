@@ -262,6 +262,21 @@ test "a click that is over before the menu is made opens it where the button wen
     return error.NotGrabbed;
 }
 
+test "what was done on a popup is not told of the one opened in its place" {
+    var menu: Menu = undefined;
+    try menu.init();
+    defer menu.deinit();
+    try menu.open(0, 0);
+    while (menu.next()) |_| {}
+    const panel = menu.desk.panel;
+    panel.emit(.{ .popup = .{ .key = .escape } });
+    panel.emit(.{ .scrolled = 1 });
+    panel.emit(.{ .popup = .closed });
+    try panel.openPopup(size, card, .{ .at = .{ .x = 0, .y = 0 } }, 1);
+    try testing.expectEqual(overlay.Event{ .scrolled = 1 }, panel.nextEvent().?);
+    try testing.expectEqual(null, panel.nextEvent());
+}
+
 test "what the wheel did over the menu does not count afterwards" {
     var menu: Menu = undefined;
     try menu.init();

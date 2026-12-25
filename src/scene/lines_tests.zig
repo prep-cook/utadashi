@@ -19,7 +19,7 @@ const lyrics = made: {
 
 fn opened(line: ?usize) !Lines {
     var result: Lines = .{};
-    _ = (try result.begin(testing.allocator, .{ .lines = &lyrics, .line = line, .number = 7, .language = .en, .dark = true })).?;
+    _ = (try result.begin(testing.allocator, .{ .lines = &lyrics, .line = line, .started = if (line) |shown| shown + 1 else 0, .number = 7, .language = .en, .dark = true })).?;
     return result;
 }
 
@@ -35,13 +35,13 @@ fn press(on: *Lines, code: u32, now: types.Ms) ?Lines.Answer {
 test "it is as wide as the design and as high as its rows, nine at most" {
     var on: Lines = .{};
     defer on.close();
-    const many = (try on.begin(testing.allocator, .{ .lines = &lyrics, .line = null, .number = 0, .language = .en, .dark = true })).?;
+    const many = (try on.begin(testing.allocator, .{ .lines = &lyrics, .line = null, .started = 0, .number = 0, .language = .en, .dark = true })).?;
     try testing.expectEqual(types.Size{ .width = 360, .height = 303 }, types.Size{ .width = many.card.width, .height = many.card.height });
     try testing.expect(many.card.x > 0 and many.card.y > 0 and many.size.width > many.card.width);
-    const few = (try on.begin(testing.allocator, .{ .lines = lyrics[0..4], .line = null, .number = 0, .language = .en, .dark = true })).?;
+    const few = (try on.begin(testing.allocator, .{ .lines = lyrics[0..4], .line = null, .started = 0, .number = 0, .language = .en, .dark = true })).?;
     try testing.expectEqual(4 + 34 + 9 + 3 * 28 + 4, few.card.height);
     // Nothing to choose from, nothing to open.
-    try testing.expectEqual(null, try on.begin(testing.allocator, .{ .lines = lyrics[2..3], .line = null, .number = 0, .language = .en, .dark = true }));
+    try testing.expectEqual(null, try on.begin(testing.allocator, .{ .lines = lyrics[2..3], .line = null, .started = 0, .number = 0, .language = .en, .dark = true }));
     try testing.expect(!on.open);
 }
 
@@ -59,13 +59,27 @@ test "it opens with the line shown now in the middle row, within the ends" {
     for ([_]struct { ?usize, usize }{
         // Line 15 is row 10.
         .{ 15, 6 }, .{ 0, 0 }, .{ 6, 0 }, .{ 9, 2 }, .{ 28, 11 }, .{ null, 0 },
-        // A blank line has no row.
-        .{ 14, 0 },
+        // A blank line has no row: the last one before it is line 13, row 9.
+        .{ 14, 5 },
     }) |case| {
         var on = try opened(case[0]);
         defer on.close();
         try testing.expectEqual(case[1], on.top);
     }
+}
+
+test "in a wait that shows no line it opens around the last one sung, with no mark" {
+    var on: Lines = .{};
+    defer on.close();
+    _ = (try on.begin(testing.allocator, .{ .lines = &lyrics, .line = null, .started = 16, .number = 7, .language = .en, .dark = true })).?;
+    try testing.expectEqual(6, on.top);
+    try testing.expectEqual(null, on.now);
+}
+
+test "dismissed by the compositor it keeps nothing" {
+    var on = try opened(0);
+    try testing.expectEqual(null, on.take(.closed, 0));
+    try testing.expect(!on.open and on.arena == null);
 }
 
 test "the wheel goes three rows a notch and stops at the ends, the highlight staying under the pointer" {
@@ -144,10 +158,13 @@ test "it is drawn again for another highlight, row at the top, line, theme or sc
         try testing.expect(on.stale(120));
         on.presented(120, 0);
     }
+    // Three rows down, the first two are out of sight.
     try testing.expect(on.follow(7, .en, true, 1));
+    try testing.expect(!on.stale(120));
+    try testing.expect(on.follow(7, .en, true, 9));
     try testing.expect(on.stale(120));
     on.presented(120, 0);
-    try testing.expect(on.follow(7, .en, false, 1));
+    try testing.expect(on.follow(7, .en, false, 9));
     try testing.expect(on.stale(120));
 }
 
@@ -155,7 +172,7 @@ test "the picture has the menu's card, a highlight on its row and nothing beyond
     for ([_]f64{ 1, 1.25 }) |scale| for ([_]bool{ true, false }) |dark| {
         var on: Lines = .{};
         defer on.close();
-        const outline = (try on.begin(testing.allocator, .{ .lines = &lyrics, .line = 0, .number = 0, .language = .en, .dark = dark })).?;
+        const outline = (try on.begin(testing.allocator, .{ .lines = &lyrics, .line = 0, .started = 1, .number = 0, .language = .en, .dark = dark })).?;
         _ = on.take(.{ .pointer = row(2) }, 0);
         const width: u32 = @round(@as(f64, @floatFromInt(outline.size.width)) * scale);
         const height: u32 = @round(@as(f64, @floatFromInt(outline.size.height)) * scale);

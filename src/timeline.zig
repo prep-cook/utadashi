@@ -20,8 +20,13 @@ pub const Cue = struct {
     next: ?Ms = null,
 };
 
+/// How many lines have started, the one shown and those before it.
+pub fn startedBy(lyrics: types.Lyrics, position: Ms) usize {
+    return std.sort.partitionPoint(types.Line, lyrics.lines, position, hasStarted);
+}
+
 pub fn at(lyrics: types.Lyrics, position: Ms) Cue {
-    const started = std.sort.partitionPoint(types.Line, lyrics.lines, position, hasStarted);
+    const started = startedBy(lyrics, position);
     var cue: Cue = .{ .next = if (started < lyrics.lines.len) lyrics.lines[started].start else null };
     if (started == 0) return counting(cue, 0, position);
 

@@ -52,13 +52,15 @@ pub const Lines = struct {
         lines: []const types.Line,
         /// The line on the panel, if it shows one.
         line: ?usize,
+        /// How many have started. It opens around the last of them.
+        started: usize,
         /// Changes with the song and its lyrics.
         number: u64,
         language: text.Language,
         dark: bool,
     };
 
-    /// Starts over, with the line on the panel in the middle row, and returns the surface it
+    /// Starts over, with the last line that started in the middle row, and returns the surface it
     /// takes and where on it the list itself is. Null when no line has a text.
     pub fn begin(self: *Lines, gpa: std.mem.Allocator, start: Start) !?Outline {
         self.close();
@@ -77,7 +79,9 @@ pub const Lines = struct {
         }
         self.* = .{ .open = true, .arena = arena, .texts = texts.items, .lines = lines.items, .language = start.language, .dark = start.dark, .of = start.number };
         self.now = self.rowOf(start.line);
-        if (self.now) |now| self.top = @min(now -| paint.Lines.shown / 2, self.lastTop());
+        var before: usize = 0;
+        while (before < self.lines.len and self.lines[before] < start.started) before += 1;
+        self.top = @min((before -| 1) -| paint.Lines.shown / 2, self.lastTop());
         const list = self.picture();
         const card = list.size();
         const place = list.place(card);
@@ -134,7 +138,7 @@ pub const Lines = struct {
                 if (self.pointer != null) self.at = self.under();
             },
             .placed => {},
-            .closed => self.open = false,
+            .closed => self.close(),
         }
         return null;
     }
@@ -170,7 +174,9 @@ pub const Lines = struct {
     }
 
     fn look(self: *const Lines, scale: u32) Look {
-        return .{ .view = .{ .top = self.top, .hot = self.at, .now = self.now }, .dark = self.dark, .scale = scale };
+        // A row out of sight does not change the picture.
+        const now = if (self.now) |now| if (now >= self.top and now < self.top + paint.Lines.shown) now else null else null;
+        return .{ .view = .{ .top = self.top, .hot = self.at, .now = now }, .dark = self.dark, .scale = scale };
     }
 
     /// Whether at `scale` it looks other than it does on the screen.
