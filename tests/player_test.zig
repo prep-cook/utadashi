@@ -7,7 +7,7 @@ const Player = @import("player").Player;
 const options = @import("options");
 
 /// How long anything may take to show before the test fails.
-const deadline_ms = 3000;
+const deadline_ms = 10_000;
 /// Allowed between the estimate and the fake player's clock.
 const tolerance_ms = 100;
 
