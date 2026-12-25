@@ -199,15 +199,22 @@ fn parseContent(scratch: std.mem.Allocator, arena: std.mem.Allocator, content: [
     var trimmed = std.mem.trim(u8, text.items, blanks);
     trimmed = trimmed[0..types.lineEnd(trimmed)];
     if (types.isBlank(trimmed)) trimmed = "";
+    const kept = keepWithin(words.items, left, trimmed.len);
+    return .{ .text = try arena.dupe(u8, trimmed), .words = if (tagged) kept else &.{}, .last = last };
+}
+
+/// Moves the word ranges of a text along with its trim: `left` bytes are gone from its front
+/// and `len` remain. The words left with nothing are dropped, in place.
+pub fn keepWithin(words: []types.Word, left: usize, len: usize) []types.Word {
     var kept: usize = 0;
-    for (words.items) |word| {
-        const from = @min(word.from -| left, trimmed.len);
-        const to = @min(word.to -| left, trimmed.len);
+    for (words) |word| {
+        const from = @min(word.from -| left, len);
+        const to = @min(word.to -| left, len);
         if (from == to) continue;
-        words.items[kept] = .{ .start = word.start, .end = word.end, .from = from, .to = to };
+        words[kept] = .{ .start = word.start, .end = word.end, .from = from, .to = to };
         kept += 1;
     }
-    return .{ .text = try arena.dupe(u8, trimmed), .words = if (tagged) words.items[0..kept] else &.{}, .last = last };
+    return words[0..kept];
 }
 
 fn startsBefore(_: void, a: Entry, b: Entry) bool {

@@ -3,6 +3,7 @@
 
 const std = @import("std");
 const types = @import("types");
+const lrc = @import("lrc.zig");
 const Ms = types.Ms;
 
 /// `InvalidUtf8` also stands for a NUL byte, as in `lrc.Error`.
@@ -121,19 +122,11 @@ fn parseLine(comptime dialect: Dialect, scratch: std.mem.Allocator, arena: std.m
     // Kugou opens a song with a line that holds only a byte order mark.
     if (std.mem.eql(u8, trimmed, "\u{feff}") or types.isBlank(trimmed)) trimmed = "";
     trimmed = trimmed[0..types.lineEnd(trimmed)];
-    var kept: usize = 0;
-    for (words.items) |word| {
-        const from = @min(word.from -| left, trimmed.len);
-        const to = @min(word.to -| left, trimmed.len);
-        if (from == to) continue;
-        words.items[kept] = .{ .start = word.start, .end = word.end, .from = from, .to = to };
-        kept += 1;
-    }
     return .{
         .start = head.start,
         .end = head.end,
         .text = try arena.dupe(u8, trimmed),
-        .words = try arena.dupe(types.Word, words.items[0..kept]),
+        .words = try arena.dupe(types.Word, lrc.keepWithin(words.items, left, trimmed.len)),
     };
 }
 
