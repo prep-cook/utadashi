@@ -61,12 +61,12 @@ utadashi floats synced lyrics over a Wayland desktop. It is one resident Zig 0.1
 | | Rule |
 |---|---|
 | I1 | Drawing and Wayland events stay on the main thread; files, network and database on the worker thread. |
-| I2 | Nothing is animated while paused, without lyrics or hidden. A change of state draws once, and the screen's refresh is the most that is committed. |
+| I2 | The lyrics do not move while paused, without lyrics or hidden; the control bar still fades while paused. A change of state draws once, and the screen's refresh is the most that is committed. |
 | I3 | Every change of song and every choice by hand raises the sequence number. A result under an older number is dropped. |
 | I4 | A choice belongs to the title with its version, the artist and the length, not to the words searched for, and to the song the search was opened for. |
 | I5 | When an output goes, the panel is made anew on another. The surface stays while the screen is locked. |
 | I6 | A locked panel keeps a small lock that can be clicked, and a command unlocks it too. |
-| I7 | Outside data is checked once, where it comes in. Only regular files are read, and sizes are limited: lyric file 1 MiB, network reply 2 MiB, unpacked 4 MiB. |
+| I7 | Outside data is checked once, where it comes in. Only regular files are read, and sizes are limited: lyric file 1 MiB, network reply 2 MiB, unpacked 4 MiB; cover 5 MiB, received and unpacked. |
 
 ## Test versions
 

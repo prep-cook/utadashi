@@ -8,7 +8,8 @@ const Ms = @import("types").Ms;
 const recent_margin: Ms = 1000;
 
 const bridge = "plasma-browser-integration";
-/// Browsers whose own MPRIS service the bridge duplicates with worse data.
+/// Browsers whose own MPRIS service the bridge duplicates. The bridge is preferred for its
+/// better names and URL; its timing is not to be trusted (see `pair.zig`).
 const browsers = [_][]const u8{
     "chrome", "chromium", "firefox",   "brave",  "vivaldi",  "edge",
     "opera",  "zen",      "librewolf", "floorp", "waterfox",

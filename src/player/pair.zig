@@ -14,7 +14,8 @@
 //! or "_", and the artists do not differ. A page's count of news, "(10) ", may stand before
 //! it. " • " separates too, as at Spotify. Limits: a page title that puts anything else before the song's name, or another
 //! separator after it, is not recognised, and the bridge then counts alone; lengths that
-//! differ and positions are no evidence, as the bridge's are the doubtful ones; of two that match, the status must tell them apart.
+//! differ and positions are no evidence, as the bridge's are the doubtful ones; of two that match, the status must tell them apart,
+//! but an established pair is also kept when both statuses agree.
 
 const std = @import("std");
 const types = @import("types");
