@@ -383,6 +383,7 @@ const App = struct {
             .wrong => try self.refuseLyrics(),
             .earlier => try self.shift(.earlier),
             .later => try self.shift(.later),
+            .reset_timing => try self.shift(.reset),
             .quit => self.quit = true,
         }
     }
@@ -402,7 +403,7 @@ const App = struct {
     /// What the entries of both menus depend on.
     fn menuState(self: *const App) menu.State {
         const language = self.settings.shown.language.resolve(self.system_language);
-        return .{ .language = language, .hidden = self.hidden, .locked = self.locked, .playing = self.current.track != null, .song = self.current.inUse() != null and !self.hidden, .several_screens = self.surface.hasOtherOutput() };
+        return .{ .language = language, .hidden = self.hidden, .locked = self.locked, .playing = self.current.track != null, .song = self.current.inUse() != null and !self.hidden, .shifted = self.current.adjustment() != 0, .several_screens = self.surface.hasOtherOutput() };
     }
 
     fn updateTray(self: *App) void {

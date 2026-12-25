@@ -12,7 +12,7 @@ const Menu = scenes.Menu;
 
 const testing = std.testing;
 const items = std.enums.values(menu.Item);
-const song: menu.State = .{ .language = .en, .playing = true, .song = true, .several_screens = true };
+const song: menu.State = .{ .language = .en, .playing = true, .song = true, .shifted = true, .several_screens = true };
 const no_lyrics: menu.State = .{ .language = .en, .playing = true, .several_screens = true };
 
 fn opened(state: menu.State) Menu {
@@ -50,15 +50,15 @@ test "the menu is as wide as its longest text in every language, and has the row
     for (std.enums.values(text.Language)) |language| {
         var on: Menu = .{};
         const outline = on.begin(.{ .language = language, .playing = true, .song = true }, true);
-        try testing.expectEqual(315, outline.card.height);
+        try testing.expectEqual(343, outline.card.height);
         const wide: f64 = @floatFromInt(outline.card.width);
         try testing.expect(wide > 130 and wide < 240);
-        // Ten rows of 28 and three rules of 9, 4 from the edges.
+        // Eleven rows of 28 and three rules of 9, 4 from the edges.
         try point(&on, .{ .x = 4, .y = 4 });
         try testing.expectEqual(.visibility, lit(&on).?);
-        try point(&on, .{ .x = wide - 4.5, .y = 310.5 });
+        try point(&on, .{ .x = wide - 4.5, .y = 338.5 });
         try testing.expectEqual(.quit, lit(&on).?);
-        for ([_]overlay.Point{ .{ .x = 3.5, .y = 10 }, .{ .x = 10, .y = 3.5 }, .{ .x = wide - 4, .y = 10 }, .{ .x = 10, .y = 311 }, .{ .x = 10, .y = 64.5 }, .{ .x = -20, .y = 10 } }) |off| {
+        for ([_]overlay.Point{ .{ .x = 3.5, .y = 10 }, .{ .x = 10, .y = 3.5 }, .{ .x = wide - 4, .y = 10 }, .{ .x = 10, .y = 339 }, .{ .x = 10, .y = 64.5 }, .{ .x = -20, .y = 10 } }) |off| {
             try point(&on, off);
             try testing.expectEqual(null, lit(&on));
         }
@@ -175,7 +175,7 @@ test "other lyrics or another song take back a press on an entry about the song,
         try testing.expect(on.follow(song, 2, true));
         const answer = button(&on, overlay.left_button, false);
         switch (item) {
-            .search, .wrong, .earlier, .later => try testing.expectEqual(null, answer),
+            .search, .wrong, .earlier, .later, .reset_timing => try testing.expectEqual(null, answer),
             else => try testing.expectEqualDeep(Menu.Answer{ .choose = wanted }, answer.?),
         }
         // A press made after it counts.

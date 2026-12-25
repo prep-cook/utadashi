@@ -378,12 +378,13 @@ test "the menu's layout and properties" {
         item.of("5", item.entry("更換歌詞", "false")) ++ " " ++
         item.of("6", item.entry("提前 0.1 秒", "false")) ++ " " ++
         item.of("7", item.entry("延後 0.1 秒", "false")) ++ " " ++
-        item.of("8", separator) ++ " " ++
-        item.of("9", item.entry("移至下一個螢幕", "false")) ++ " " ++
-        item.of("10", item.entry("重設位置", "true")) ++ " " ++
-        item.of("11", item.entry("設定…", "true")) ++ " " ++
-        item.of("12", separator) ++ " " ++
-        item.of("13", item.entry("結束", "true")) ++ "])", try rig.menu("GetLayout", depth_all));
+        item.of("8", item.entry("重設歌詞時間", "false")) ++ " " ++
+        item.of("9", separator) ++ " " ++
+        item.of("10", item.entry("移至下一個螢幕", "false")) ++ " " ++
+        item.of("11", item.entry("重設位置", "true")) ++ " " ++
+        item.of("12", item.entry("設定…", "true")) ++ " " ++
+        item.of("13", separator) ++ " " ++
+        item.of("14", item.entry("結束", "true")) ++ "])", try rig.menu("GetLayout", depth_all));
     // No children at depth 0, nor under an item.
     try testing.expectEqualStrings("1 (0 [{\"children-display\" <\"submenu\">}] [])", try rig.menu("GetLayout", &.{ .{ .int32 = 0 }, .{ .int32 = 0 }, .{ .empty_array = "s" } }));
     try testing.expectEqualStrings("1 (2 [" ++ item.entry("解除鎖定", "true") ++ "] [])", try rig.menu("GetLayout", &.{ .{ .int32 = 2 }, .{ .int32 = 1 }, .{ .empty_array = "s" } }));
@@ -402,7 +403,7 @@ test "the menu's layout and properties" {
     try testing.expectEqualStrings("<\"解除鎖定\">", try rig.menu("GetProperty", &.{ .{ .int32 = 2 }, .{ .string = "label" } }));
     const invalid = "org.freedesktop.DBus.Error.InvalidArgs";
     try testing.expectEqualStrings(invalid, try rig.menu("GetProperty", &.{ .{ .int32 = 2 }, .{ .string = "icon-name" } }));
-    try testing.expectEqualStrings(invalid, try rig.menu("GetProperty", &.{ .{ .int32 = 14 }, .{ .string = "label" } }));
+    try testing.expectEqualStrings(invalid, try rig.menu("GetProperty", &.{ .{ .int32 = 15 }, .{ .string = "label" } }));
     try testing.expectEqualStrings(invalid, try rig.menu("GetLayout", &.{ .{ .int32 = -1 }, .{ .int32 = -1 }, .{ .empty_array = "s" } }));
     var strangers = rig.request("/MenuBar", dbusmenu, "GetGroupProperties", &.{});
     var list = strangers.writer();
@@ -462,7 +463,7 @@ test "a group of events is taken in order, and unknown ids are named" {
     try rig.init(true);
     defer rig.deinit();
     rig.item.update(.{ .language = .zh_tw, .song = true }, "", "");
-    try testing.expectEqualStrings("[99]", try clickGroup(&rig, &.{ 6, 99, 13 }));
+    try testing.expectEqualStrings("[99]", try clickGroup(&rig, &.{ 6, 99, 14 }));
     try testing.expectEqual(Choice.earlier, rig.item.next().?);
     try testing.expectEqual(Choice.quit, rig.item.next().?);
     try testing.expectEqual(null, rig.item.next());

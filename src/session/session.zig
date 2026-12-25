@@ -16,7 +16,7 @@ pub const Song = struct {
     single: bool = false,
 };
 
-pub const Direction = enum { earlier, later };
+pub const Direction = enum { earlier, later, reset };
 
 /// Lyrics of `song` are now shown `adjustment` ms earlier.
 pub const Adjusted = struct { song: types.SongId, adjustment: Ms };
@@ -268,14 +268,23 @@ pub const Session = struct {
         return self.again();
     }
 
-    /// Shifts the lyrics shown by one step. Null without lyrics to shift.
+    /// How far the lyrics shown are shifted.
+    pub fn adjustment(self: *const Session) Ms {
+        return if (self.lyrics == .found) self.lyrics.found.adjustment else 0;
+    }
+
+    /// Shifts the lyrics shown by one step, or puts them back. Null without lyrics to shift.
     pub fn adjust(self: *Session, direction: Direction, now: Ms) ?Adjusted {
         const lyrics = switch (self.lyrics) {
             .found => |*found| found,
             .searching, .missing, .offline => return null,
         };
         const song = lyrics.song orelse return null;
-        lyrics.adjustment += if (direction == .earlier) step_ms else -step_ms;
+        switch (direction) {
+            .earlier => lyrics.adjustment += step_ms,
+            .later => lyrics.adjustment -= step_ms,
+            .reset => lyrics.adjustment = 0,
+        }
         self.resized = null;
         self.notice_until = now + notice_ms;
         return .{ .song = song, .adjustment = lyrics.adjustment };

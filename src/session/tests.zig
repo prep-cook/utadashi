@@ -208,6 +208,10 @@ test "earlier and later shift the lyrics at once and say so for a moment" {
     try testing.expectEqual(null, session.notice(20 + notice_ms));
 
     try testing.expectEqual(100, session.adjust(.later, 0).?.adjustment);
+    try testing.expectEqual(100, session.adjustment());
+    try testing.expectEqual(0, session.adjust(.reset, 0).?.adjustment);
+    try testing.expectEqual(1000, session.at(999).next.?);
+    try testing.expectEqualDeep(Notice{ .said = .{ .adjustment = 0 }, .left = notice_ms }, session.notice(0).?);
     _ = try session.follow(.{ .title = "b" });
     try testing.expectEqual(null, session.notice(0));
 }
