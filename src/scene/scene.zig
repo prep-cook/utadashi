@@ -128,9 +128,7 @@ pub const Scene = struct {
     settled: ?Settled = null,
     /// The size the buttons of the bar have asked for, which leaves the bar where it is.
     by_bar: ?f32 = null,
-    /// Where the bar was then. It stays there until it is gone or the panel is moved: with the
-    /// card smaller there may be room for it on the other side, and at a side of the output the
-    /// card's middle is not where the bar stands.
+    /// Where the bar was then, and on which side: it stays until it is gone or the panel is moved.
     kept: ?places.Kept = null,
     labels: labels.Namer = .{},
     /// The next picture goes out even when it looks the same as the one before by
@@ -173,8 +171,7 @@ pub const Scene = struct {
     pub fn resizedByBar(self: *Scene, size: f32) void {
         const last = self.last orelse return;
         self.by_bar = size;
-        const left = @as(f64, @floatFromInt(last.layout.surface.x)) + last.spots.bar.x;
-        self.kept = .{ .under = places.barUnder(last.spots), .middle = left + last.spots.bar.width / 2 };
+        self.kept = places.barKept(last.spots, last.layout.surface);
     }
 
     /// Where the menu opens from when the bar's button for it is pressed.
@@ -282,7 +279,7 @@ pub const Scene = struct {
         const cards = self.painter.prepareOn(&panel, state.where.area.width);
         const place = self.newPlace(state, panel, cards.card);
         const where: overlay.Place = .{ .anchor = place orelse state.where.anchor, .area = state.where.area };
-        const spots = places.standing(where, cards, if (cards.leaving != null) self.startOn(where) else null, paint.barWidth(panel), self.kept);
+        const spots = places.standing(where, cards, if (cards.leaving != null) self.startOn(where) else null, paint.barWidth(panel), self.kept orelse self.barUnderPointer(state));
         // The one card that is painted, blurred and hit, wherever a line change has it.
         const card = places.whole(spots.cardAt(panel.change));
         const bar = places.whole(paint.barArea(panel, spots).?);
@@ -502,6 +499,14 @@ pub const Scene = struct {
             self.fade = .{ .rising = open, .start = now - done * paint.bar_fade_ms };
         }
         return self.amountAt(now);
+    }
+
+    /// The bar with the pointer on it, which a new line leaves there and a drag does not.
+    fn barUnderPointer(self: *const Scene, state: State) ?places.Kept {
+        const last = self.last orelse return null;
+        if (state.dragging or last.panel.bar.? == 0) return null;
+        if (!places.whole(last.spots.bar).contains(self.pointer orelse return null)) return null;
+        return .{ .middle = places.barKept(last.spots, state.surface orelse return null).middle };
     }
 
     /// The button to light up, of the picture being composed: the one under the pointer, or the

@@ -315,7 +315,7 @@ fn onOutput(scene: *const Scene, which: types.Button) f64 {
     return @as(f64, @floatFromInt(scene.last.?.layout.surface.x)) + buttonCenter(scene, which).x - paint.button_size / 2.0;
 }
 
-test "near a side of the output the bar stays on it, and stands still as the card changes width" {
+test "near a side of the output the bar stays on it, and stands still under the pointer as the card changes width" {
     const wide = "a line much longer than the other ones, so that the card is far wider than the bar";
     for ([_]f64{ 0, 59, 150, 400, 960, 1520, 1770, 1861, 1920 }) |x| {
         var state = paused;
@@ -406,7 +406,9 @@ test "after a drag the pointer is where the overlay has the surface, not where i
     dragged.surface.?.x -= 660;
     dragged.surface.?.y -= 600;
     scene.pointerAt(at);
-    try testing.expect((try scene.compose(dragged, 3000)).?.panel.hovered);
+    // None is the same picture as before, the bar open in it.
+    const frame = try scene.compose(dragged, 3000) orelse scene.last.?;
+    try testing.expect(frame.panel.hovered);
 }
 
 fn named(title: []const u8, artist: []const u8, countdown: ?u32) session.View {

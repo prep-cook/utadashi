@@ -186,6 +186,26 @@ test "a button keeps the middle of a card that a side of the output holds, and t
     }
 }
 
+test "held by a side of the output the card has the bar over its middle, also when dragged further" {
+    const words = "a line much longer than the other ones, so that the card is far wider than the bar";
+    for ([_]bool{ false, true }) |dragging| for ([_]f64{ -300, 0, 200, 1700, 1920, 2300 }) |x| {
+        var state = paused;
+        state.view = .{ .lyric = .{ .line = 0, .text = words, .sung = .{}, .translation = null } };
+        state.where.anchor.x = x;
+        state.dragging = dragging;
+        var scene = try tests.hovering(state);
+        defer scene.deinit();
+        // Dragged by the bar itself, it does not stay behind.
+        const bar = scene.last.?.spots.bar;
+        if (dragging) scene.pointerAt(.{ .x = bar.x + 1, .y = bar.y + bar.height / 2 });
+        // To the other side, or to where the same side holds it.
+        state.where.anchor.x = if (dragging) 1920 - x else if (x < 960) x - 40 else x + 40;
+        const frame = try tests.step(&scene, state, 3000) orelse scene.last.?;
+        try testing.expect(frame.layout.surface.x + frame.layout.card.x == 0 or frame.layout.surface.x + frame.layout.card.x + @as(i32, @intCast(frame.layout.card.width)) == 1920);
+        try testing.expectApproxEqAbs(frame.layout.card.center().x, frame.blur()[1].rect.center().x, 1);
+    };
+}
+
 test "at a side of the output the bar stays under the pointer too" {
     for ([_]f64{ 60, 1800 }) |x| {
         var state = paused;

@@ -5,16 +5,21 @@ const types = @import("types");
 const paint = @import("paint");
 const overlay = @import("overlay");
 
-/// Where a button of the bar left it: under the cards or not, and its middle on the output.
-pub const Kept = struct { under: bool, middle: f64 };
+/// Where the bar stays: its middle on the output, and under the cards or not, if that is
+/// kept too.
+pub const Kept = struct { middle: f64, under: ?bool = null };
 
-/// The cards and the bar on the output, and the surface around them. The bar stands by the
-/// saved place and not by the card, so a card of another width leaves it where it is, and
-/// near a side of the output it stays on. A line change begins at `from`, if not at rest.
-/// A bar that is `kept` stays at its middle, and on its side of the cards while it has room
-/// there.
+/// Where the bar is, on the surface at `on`.
+pub fn barKept(spots: paint.Spots, on: overlay.Rect) Kept {
+    return .{ .middle = @as(f64, @floatFromInt(on.x)) + spots.bar.x + spots.bar.width / 2, .under = barUnder(spots) };
+}
+
+/// The cards and the bar on the output, and the surface around them. The bar is centred on
+/// the card as a side of the output holds it, and stays on the output itself. A line change
+/// begins at `from`, if not at rest. A bar that is `kept` stays at its middle, and on its
+/// side of the cards while it has room there.
 pub fn standing(where: overlay.Place, sizes: paint.Cards(types.Size), from: ?paint.Rect, bar_width: f64, kept: ?Kept) paint.Spots {
-    const middle = if (kept) |held| held.middle else where.anchor.x;
+    const middle = if (kept) |held| held.middle else overlay.seenAt(where, sizes.card).x;
     const bar = overlay.stand(.{ .anchor = .{ .x = middle, .y = where.anchor.y }, .area = where.area }, .{ .width = @round(bar_width), .height = 0 });
     return .around(.{
         .card = exact(overlay.stand(where, sizes.card)),
