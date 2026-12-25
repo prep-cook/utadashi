@@ -1,0 +1,44 @@
+--- a/src/linux/ime.zig
++++ b/src/linux/ime.zig
+@@ -32,6 +32,8 @@
+     other: ?*anyopaque = null,
+     /// The surface has the keyboard focus, and so has the context in use.
+     focused: bool = false,
++    /// The context was left without GTK's focus: no text field to type in.
++    fieldless: bool = false,
+     /// What gives GTK 4's context the keys.
+     controller: ?*anyopaque = null,
+     /// Committed UTF-8 text queued for the next build.
+@@ -227,7 +229,8 @@
+ 
+ pub fn focusIn(s: *Surface) void {
+     s.ime_state.focused = true;
+-    gtk.api.gtk_im_context_focus_in(s.im);
++    s.ime_state.fieldless = s.ctx.focused_text == null;
++    if (!s.ime_state.fieldless) gtk.api.gtk_im_context_focus_in(s.im);
+ }
+ 
+ pub fn focusOut(s: *Surface) void {
+@@ -246,9 +249,22 @@
+     if (s.ime_state.preedit) |str| gtk.api.g_free(str);
+     s.ime_state.preedit = null;
+     endDraft(s);
++    syncFocus(s);
+     placeCandidates(s);
+ }
+ 
++/// An input method composes only for a text field: without one it would show
++/// candidates for text that nothing takes, and eat the app's keys.
++fn syncFocus(s: *Surface) void {
++    const state = &s.ime_state;
++    if (!state.focused) return;
++    const fieldless = s.ctx.focused_text == null;
++    const was = mute(state);
++    defer state.ignoring_callbacks = was;
++    if (fieldless) gtk.api.gtk_im_context_focus_out(s.im) else if (state.fieldless) gtk.api.gtk_im_context_focus_in(s.im);
++    state.fieldless = fieldless;
++}
++
+ fn endDraft(s: *Surface) void {
+     const previous_field = s.ime_state.field_before;
+     const c = &s.ctx;

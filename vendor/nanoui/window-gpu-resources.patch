@@ -1,0 +1,31 @@
+diff --git a/src/linux/surface.zig b/src/linux/surface.zig
+index eb881be..aebc3d9 100644
+--- a/src/linux/surface.zig
++++ b/src/linux/surface.zig
+@@ -103,6 +103,8 @@ pub const Surface = struct {
+         self.watches.start(self, &appearanceChanged);
+         ime.connect(self);
+         drop_files.connect(self);
++        // Before the area's own handler, which lets the context go.
++        if (self.gl) gtk.connect(area, "unrealize", @ptrCast(&onUnrealize), self);
+         if (gtk.v4) {
+             @import("surface_gtk4.zig").attachArea(self);
+             return self;
+@@ -313,6 +315,17 @@ fn onRealize(_: *gtk.Widget, data: ?*anyopaque) callconv(.c) void {
+     glStart(s);
+ }
+ 
++/// The windows' GL contexts share their objects, so those of a closed window
++/// stay until the program ends unless they are deleted here.
++fn onUnrealize(_: *gtk.Widget, data: ?*anyopaque) callconv(.c) void {
++    const s = of(data);
++    if (s.renderer) |*r| {
++        glarea.api.gtk_gl_area_make_current(s.area);
++        r.deinit();
++        s.renderer = null;
++    }
++}
++
+ /// The GL area was realized: start its renderer. OpenGL is required; when it
+ /// cannot start, the window closes instead of silently drawing on the CPU.
+ pub fn glStart(s: *Surface) void {

@@ -1,0 +1,74 @@
+--- a/src/linux/surface.zig
++++ b/src/linux/surface.zig
+@@ -94,6 +94,7 @@ pub const Surface = struct {
+             .start_time = clock.now(),
+         };
+         if (window.app.gui and !window.app.flags.hidden) self.text.enablePersistence(window.app.options.name);
++        if (self.gl) self.text.images.sink = .{ .ctx = self, .upload = uploadPicture };
+         self.ctx = .init(gpa, &self.text);
+         self.ctx.renderer = if (self.gl) "OpenGL" else "CPU";
+         self.ctx.input.window_active = window.isFocused();
+@@ -321,13 +322,24 @@ pub fn glStart(s: *Surface) void {
+         s.queueClose();
+         return;
+     };
++    // The new context has none of the pictures.
++    s.text.images.invalidateAtlas();
++    s.ctx.retain.scroll_scene_ok = false;
+     const name = if (s.renderer.?.es) "OpenGL ES" else "OpenGL";
+-    const changed = !std.mem.eql(u8, s.ctx.renderer, name);
+     s.ctx.renderer = name;
+-    if (s.instances.items.len == 0 or changed) s.requestFrame() else glarea.api.gtk_gl_area_queue_render(s.area);
++    s.requestFrame();
+     if (s.window.app.debug) std.debug.print("nanoui: window {x} draws with {s} on {s}\n", .{ @intFromPtr(s.window), s.ctx.renderer, glarea.gpuName() });
+ }
+ 
++/// A frame is built outside of the area's own signals too, so the context
++/// may be another one. Before there is one, `glStart` still has to come,
++/// after which the pictures are packed again.
++fn uploadPicture(ctx: *anyopaque, x: u32, y: u32, w: u32, h: u32, bgra: []const u8, side: u32) void {
++    const s: *Surface = @ptrCast(@alignCast(ctx));
++    glarea.api.gtk_gl_area_make_current(s.area);
++    if (s.renderer) |*r| r.uploadPicture(x, y, w, h, bgra, side);
++}
++
+ fn noteFirstFrame(s: *Surface) void {
+     if (s.first_drawn) return;
+     s.first_drawn = true;
+--- a/src/ui/opengl.zig
++++ b/src/ui/opengl.zig
+@@ -60,6 +60,7 @@ pub const Renderer = struct {
+     atlas_size: u32 = 0,
+     atlas_generation: u64 = std.math.maxInt(u64),
+     images: u32 = 0,
++    images_side: u32 = 1,
+     images_generation: u64 = std.math.maxInt(u64),
+     frame: Target = .{},
+     groups: std.ArrayList(Target) = .empty,
+@@ -145,10 +146,26 @@ pub const Renderer = struct {
+             const s: i32 = @intCast(pictures.size);
+             g.glDeleteTextures(1, &r.images);
+             r.images = newTexture(gl.RGBA8, s, s, r.bgra(), pictures.pixels.ptr, gl.LINEAR);
++            r.images_side = pictures.size;
+             r.images_generation = pictures_generation;
+         }
+     }
+ 
++    /// Puts a packed picture straight into the picture atlas (`Images.Sink`):
++    /// no copy of the atlas stays in memory. The context must be current.
++    /// GL itself keeps frames drawn before from seeing the change.
++    pub fn uploadPicture(r: *Renderer, x: u32, y: u32, w: u32, h: u32, pixels: []const u8, side: u32) void {
++        const g = &gl.api;
++        g.glPixelStorei(gl.UNPACK_ALIGNMENT, 1);
++        if (r.images_side != side) {
++            g.glDeleteTextures(1, &r.images);
++            r.images = newTexture(gl.RGBA8, @intCast(side), @intCast(side), r.bgra(), null, gl.LINEAR);
++            r.images_side = side;
++        }
++        g.glBindTexture(gl.TEXTURE_2D, r.images);
++        g.glTexSubImage2D(gl.TEXTURE_2D, 0, @intCast(x), @intCast(y), @intCast(w), @intCast(h), r.bgra(), gl.UNSIGNED_BYTE, pixels.ptr);
++    }
++
+     /// Draws `instances` over `clear`, `size` points at `scale`, into the
+     /// renderer's frame, then copies it to framebuffer `target`.
+     pub fn draw(r: *Renderer, instances: []const gpu.Instance, size: types.Size, scale: f32, clear: types.Color, target: u32, time: f64) void {

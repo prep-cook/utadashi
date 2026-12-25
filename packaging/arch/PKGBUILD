@@ -1,0 +1,32 @@
+url='https://github.com/prep-cook/utadashi'
+
+pkgname=utadashi
+pkgver=0.1.0beta1
+_version=0.1.0-beta.1
+pkgrel=1
+pkgdesc='Synced lyrics of the playing song over a Wayland desktop'
+arch=('x86_64')
+license=('AGPL-3.0-or-later AND Apache-2.0 AND HPND AND ISC AND LGPL-2.1-or-later AND MIT AND Unicode-3.0')
+# The settings program loads GTK, GIO and OpenGL with dlopen.
+depends=('cairo' 'curl' 'dbus' 'expat' 'fontconfig' 'glib2' 'glibc' 'gtk4' 'libglvnd' 'opencc' 'pango' 'sqlite' 'wayland')
+makedepends=('pkgconf' 'wayland-protocols' 'zig>=0.17.1')
+source=("$url/releases/download/v$_version/$pkgname-$_version.tar.gz")
+# updpkgsums fills this in once the archive is published.
+sha256sums=('SKIP')
+
+_options=(-Doptimize=ReleaseSafe -Dcpu=baseline)
+
+build() {
+  cd "$pkgname-$_version"
+  zig build "${_options[@]}"
+}
+
+check() {
+  cd "$pkgname-$_version"
+  zig build "${_options[@]}" test check
+}
+
+package() {
+  cd "$pkgname-$_version"
+  DESTDIR="$pkgdir" zig build "${_options[@]}" --prefix /usr
+}

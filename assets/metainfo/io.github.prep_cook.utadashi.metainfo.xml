@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.prep_cook.utadashi</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>utadashi</name>
+  <summary>Synced lyrics of the playing song over the desktop</summary>
+  <summary xml:lang="zh-TW">在桌面上顯示正在播放歌曲的同步歌詞</summary>
+  <summary xml:lang="zh-CN">在桌面上显示正在播放歌曲的同步歌词</summary>
+  <developer id="io.github.prep_cook">
+    <name>prep-cook</name>
+  </developer>
+  <description>
+    <p>utadashi floats the lyrics of the playing song over a Wayland desktop, in time with the music. It follows MPRIS players, reads local lyric files and asks lyric services, and has a window for its settings and for searching lyrics by hand.</p>
+    <p xml:lang="zh-TW">utadashi 把正在播放歌曲的歌詞浮在 Wayland 桌面上，並跟著音樂走。它跟隨支援 MPRIS 的播放器，讀取本機歌詞檔，也向歌詞服務查詢；另有設定與手動搜尋歌詞的視窗。</p>
+    <p xml:lang="zh-CN">utadashi 把正在播放歌曲的歌词浮在 Wayland 桌面上，并跟着音乐走。它跟随支持 MPRIS 的播放器，读取本地歌词文件，也向歌词服务查询；另有设置与手动搜索歌词的窗口。</p>
+  </description>
+  <launchable type="desktop-id">io.github.prep_cook.utadashi.desktop</launchable>
+  <icon type="stock">utadashi</icon>
+  <provides>
+    <binary>utadashi</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

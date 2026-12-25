@@ -1,0 +1,10 @@
+#include <wayland-client.h>
+#include "blur-client-protocol.h"
+#include "cursor-shape-v1-client-protocol.h"
+#include "ext-background-effect-v1-client-protocol.h"
+#include "fractional-scale-v1-client-protocol.h"
+#include "viewporter-client-protocol.h"
+#include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#include "xdg-activation-v1-client-protocol.h"
+#include "xdg-output-unstable-v1-client-protocol.h"
+#include "xdg-shell-client-protocol.h"

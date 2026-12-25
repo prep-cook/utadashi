@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=utadashi
+GenericName=Desktop Lyrics
+GenericName[zh_TW]=桌面歌詞
+GenericName[zh_CN]=桌面歌词
+Comment=Show the lyrics of the playing song on the desktop
+Comment[zh_TW]=在桌面顯示正在播放歌曲的歌詞
+Comment[zh_CN]=在桌面显示正在播放歌曲的歌词
+Exec=utadashi
+Icon=utadashi
+Categories=AudioVideo;Audio;
+Keywords=lyrics;music;歌詞;歌词;
