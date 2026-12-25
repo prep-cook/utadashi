@@ -12,7 +12,7 @@
 //!
 //! The rule by title: the browser's title is the bridge's, or begins with it and then " - ", " | "
 //! or "_", and the artists do not differ. A page's count of news, "(10) ", may stand before
-//! it. Limits: a page title that puts anything else before the song's name, or another
+//! it. " • " separates too, as at Spotify. Limits: a page title that puts anything else before the song's name, or another
 //! separator after it, is not recognised, and the bridge then counts alone; lengths that
 //! differ and positions are no evidence, as the bridge's are the doubtful ones; of two that match, the status must tell them apart.
 
@@ -70,7 +70,7 @@ pub fn namesPage(player: *tracking.Player, told: tracking.Snapshot) bool {
 fn continues(page: []const u8, title: []const u8) bool {
     const rest = cutTitle(page, title) orelse return false;
     if (rest.len == 0) return true;
-    return for ([_][]const u8{ " - ", " | ", "_" }) |separator| {
+    return for ([_][]const u8{ " - ", " | ", "_", " • " }) |separator| {
         if (std.mem.startsWith(u8, rest, separator)) break true;
     } else false;
 }
@@ -83,9 +83,14 @@ fn cutTitle(page: []const u8, title: []const u8) ?[]const u8 {
     var rest = pages.iterator();
     var wanted = titles.iterator();
     while (wanted.nextCodepoint()) |character| {
-        if (hanzi.simplify(rest.nextCodepoint() orelse return null) != hanzi.simplify(character)) return null;
+        if (sameSign(rest.nextCodepoint() orelse return null) != sameSign(character)) return null;
     }
     return page[rest.i..];
+}
+
+/// 著 stays itself in the table, as it has two simplified forms.
+fn sameSign(character: u21) u21 {
+    return if (character == '著') '着' else hanzi.simplify(character);
 }
 
 /// `page` without the number of unread news that a site puts before it.
@@ -101,13 +106,18 @@ fn withoutCount(page: []const u8) []const u8 {
 /// of the two has announced a pause.
 pub fn choose(followed: *const tracking.Player, players: []const tracking.Player) ?usize {
     if (!selection.isBridge(followed.name)) return null;
+    // A browser known to be the bridge's own leaves no room for another.
+    const own = for (players) |player| {
+        if (selection.isBrowser(player.name) and sameProcess(followed.*, player)) break true;
+    } else false;
     var kept: ?usize = null;
     var agreeing: ?usize = null;
     var agree: usize = 0;
     for (players, 0..) |player, i| {
         if (!selection.isBrowser(player.name) or player.status == .stopped or player.clock.anchor == null) continue;
+        if (own and !sameProcess(followed.*, player)) continue;
         if (!sameSong(followed.track, player.track) and !countsRight(followed.*, player)) continue;
-        if (sameProcess(followed.*, player)) return i;
+        if (own) return i;
         if (player.paired) kept = i;
         if (player.status == followed.status) {
             agreeing = i;
@@ -171,6 +181,7 @@ test "a browser's title is the bridge's song only as it stands or before a separ
         .{ "(10) Love - YouTube", "", true },
         .{ "(99+) Love", "", true },
         .{ "Love_哔哩哔哩_bilibili", "", true },
+        .{ "Love • x", "", true },
         .{ "() Love", "", false },
         .{ "(Live) Love", "", false },
         .{ "(10) Love Story", "", false },
@@ -182,6 +193,7 @@ test "a browser's title is the bridge's song only as it stands or before a separ
     }
     try std.testing.expect(sameSong(.{ .title = "Love" }, named));
     try std.testing.expect(sameSong(.{ .title = "太原有没有森林" }, .{ .title = "太原有沒有森林 | YouTube Music" }));
+    try std.testing.expect(sameSong(.{ .title = "活着" }, .{ .title = "活著 | YouTube Music" }));
     try std.testing.expect(!sameSong(.{ .title = "太原有没有森林" }, .{ .title = "太原有沒有草原 | YouTube Music" }));
     try std.testing.expect(sameSong(.{ .title = "(1) Love" }, .{ .title = "(1) Love" }));
 }
@@ -352,6 +364,9 @@ test "of two browsers with the song the one of the bridge's process counts" {
     try bench.tell(second, .{ .title = "a", .position = 90_000, .length = 180_000 }, 0);
     try bench.tell(chrome, .{ .title = "a", .position = 21_000, .length = 180_000 }, 0);
     try bench.expect("a", 21_000, 180_000, 0);
+    // Not even when its own is on another song.
+    try bench.tell(chrome, .{ .title = "b", .position = 1000, .length = 100_000 }, 100);
+    try bench.expect("a", 20_100, 180_000, 100);
 }
 
 test "in a playlist the bridge adds up, a pause under the page's title keeps the browser counting" {

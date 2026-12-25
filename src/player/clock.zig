@@ -90,6 +90,7 @@ pub const Clock = struct {
         if (!(rate > 0 and rate <= 16) or rate == self.rate) return;
         self.rebase(now);
         self.rate = rate;
+        self.moves = 0;
     }
 
     /// Takes a polled or announced position.
