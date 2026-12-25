@@ -12,6 +12,8 @@
 
 歌詞有逐字時間時逐字亮起，否則逐行顯示；有翻譯時顯示在下面。任何提供 MPRIS 介面的播放器都能用。
 
+utadashi 以 Zig 編寫，視窗介面使用 [nanoui](https://github.com/justrach/nanoui)。
+
 ## 安裝
 
 需要 Wayland 上的 KDE Plasma 和 Zig 0.17.1；相依的函式庫見[使用指南](docs/guide/zh-TW.md#需求)。從 [Releases](https://github.com/prep-cook/utadashi/releases) 下載原始碼，解壓縮後在該目錄執行：

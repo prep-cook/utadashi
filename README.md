@@ -12,6 +12,8 @@
 
 Lines light up word by word where the lyrics have word timing, and line by line otherwise; a translation shows underneath. Any player with an MPRIS interface works.
 
+utadashi is written in Zig, and its windows are made with [nanoui](https://github.com/justrach/nanoui).
+
 ## Install
 
 You need KDE Plasma on Wayland and Zig 0.17.1; the [guide](docs/guide/en.md#requirements) lists the libraries. Download the source from [Releases](https://github.com/prep-cook/utadashi/releases), unpack it and run in its directory:
