@@ -127,7 +127,7 @@ pub fn fetch(gpa: std.mem.Allocator, fetcher: http.Fetcher, id: []const u8) !?ty
     return if (std.mem.startsWith(u8, bytes, lyrics.krc.magic))
         wordTimed(gpa, bytes)
     else
-        lineTimed(gpa, bytes);
+        shared.lineTimed(gpa, bytes);
 }
 
 /// Null for a KRC file that has nothing to sing.
@@ -143,13 +143,6 @@ fn wordTimed(gpa: std.mem.Allocator, packed_bytes: []const u8) !?types.Payload {
         return null;
     }
     return .{ .format = .krc, .text = text, .translation = try lyrics.krc.translation(gpa, text) };
-}
-
-fn lineTimed(gpa: std.mem.Allocator, text: []const u8) !?types.Payload {
-    if (!try shared.singable(gpa, .{ .format = .lrc, .text = text })) return null;
-    const owned = try gpa.dupe(u8, text);
-    errdefer gpa.free(owned);
-    return .{ .format = .lrc, .text = owned, .translation = try gpa.dupe(u8, "") };
 }
 
 /// The file with base64 removed; empty when the reply holds none.

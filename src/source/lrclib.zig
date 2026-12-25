@@ -93,11 +93,7 @@ pub fn fetch(gpa: std.mem.Allocator, fetcher: http.Fetcher, id: []const u8) !?ty
         .null => return null,
         else => return error.InvalidReply,
     };
-    if (!try shared.singable(gpa, .{ .format = .lrc, .text = text })) return null;
-
-    const owned = try gpa.dupe(u8, text);
-    errdefer gpa.free(owned);
-    return .{ .format = .lrc, .text = owned, .translation = try gpa.dupe(u8, "") };
+    return shared.lineTimed(gpa, text);
 }
 
 fn instrumental(song: std.json.ObjectMap) bool {

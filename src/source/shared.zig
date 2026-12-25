@@ -67,6 +67,14 @@ pub fn singable(gpa: std.mem.Allocator, payload: types.Payload) !bool {
     return true;
 }
 
+/// A line-timed payload that owns a copy of `text`; null when it is not `singable`.
+pub fn lineTimed(gpa: std.mem.Allocator, text: []const u8) !?types.Payload {
+    if (!try singable(gpa, .{ .format = .lrc, .text = text })) return null;
+    const owned = try gpa.dupe(u8, text);
+    errdefer gpa.free(owned);
+    return .{ .format = .lrc, .text = owned, .translation = try gpa.dupe(u8, "") };
+}
+
 pub fn freeCandidates(gpa: std.mem.Allocator, candidates: []const types.Candidate) void {
     for (candidates) |item| freeCandidate(gpa, item);
     gpa.free(candidates);
