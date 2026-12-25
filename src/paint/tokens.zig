@@ -427,10 +427,11 @@ test "an unblurred background is nearly solid, unless there is none" {
 }
 
 test "frosted glass is tinted with milk only where it is blurred" {
-    const background = (types.Style{}).background;
-    try std.testing.expect(luminance(Palette.of(.{}, true).card.rgb) > luminance(background));
-    try std.testing.expectEqual(Palette.of(.{}, true).card.rgb, Palette.of(.{}, true).bar.rgb);
-    try std.testing.expectEqual(background, Palette.of(.{}, false).card.rgb);
+    const frosted: types.Style = .{ .material = .frosted };
+    const background = frosted.background;
+    try std.testing.expect(luminance(Palette.of(frosted, true).card.rgb) > luminance(background));
+    try std.testing.expectEqual(Palette.of(frosted, true).card.rgb, Palette.of(frosted, true).bar.rgb);
+    try std.testing.expectEqual(background, Palette.of(frosted, false).card.rgb);
     try std.testing.expectEqual(background, Palette.of(.{ .material = .blurred }, true).card.rgb);
 }
 
@@ -486,7 +487,7 @@ test "a name takes the colour that stands out, and the unsung part its own" {
     const nord = Palette.of(.{ .background = 0x2e3440, .text = 0xeceff4, .accent = 0x88c0d0 }, true);
     try std.testing.expectEqual(nord.text.rgb, nord.title.rgb);
     // On the milk of frosted glass, not on the colour below it.
-    const grey: types.Style = .{ .background = 0x707070, .text = black, .accent = white };
+    const grey: types.Style = .{ .material = .frosted, .background = 0x707070, .text = black, .accent = white };
     try std.testing.expectEqual(black, Palette.of(grey, true).title.rgb);
     try std.testing.expectEqual(white, Palette.of(grey, false).title.rgb);
 }

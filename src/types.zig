@@ -305,7 +305,7 @@ pub const Style = struct {
     accent: u24 = 0xffffff,
     /// Of the background, 0 to 1.
     opacity: f32 = 0.7,
-    material: Material = .frosted,
+    material: Material = .blurred,
     /// Of the card's corners, as a part of `size`, 0 (square) to 1.
     radius: f32 = 0.55,
     /// Of the output's width, `width_min` to `width_max`: the widest the card is.

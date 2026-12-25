@@ -263,6 +263,7 @@ test "the background is more solid where nothing blurs it" {
     var painter: Painter = .init();
     defer painter.deinit();
     var panel = lyric("", .{});
+    panel.style.material = .frosted;
     var alphas: [2]u32 = undefined;
     for (&alphas, [_]bool{ true, false }) |*alpha, blurred| {
         panel.blurred = blurred;
