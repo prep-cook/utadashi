@@ -112,6 +112,12 @@ pub const Settings = struct {
     script: Script = .system,
     sources: Sources = .{ .{ .provider = .netease }, .{ .provider = .kugou }, .{ .provider = .qqmusic }, .{ .provider = .lrclib } },
     language: Language = .system,
+    /// How many milliseconds earlier the lyrics of every song are shown; later when negative.
+    overall_shift: i32 = 0,
+
+    /// The most `overall_shift` is either way, and what one press changes it by.
+    pub const shift_limit = 5000;
+    pub const shift_step = 100;
 
     /// What a lookup needs to know. A person who chose a Chinese interface reads that script,
     /// whatever the system's language.
@@ -147,6 +153,7 @@ pub const Settings = struct {
         if (!(self.opacity >= 0 and self.opacity <= 1)) return false;
         if (!(self.radius >= 0 and self.radius <= 1)) return false;
         if (!(self.width >= types.Style.width_min and self.width <= types.Style.width_max)) return false;
+        if (self.overall_shift < -shift_limit or self.overall_shift > shift_limit) return false;
         var seen: std.EnumSet(types.Provider) = .empty;
         for (self.sources) |source| {
             if (source.provider == .local or seen.contains(source.provider)) return false;
@@ -179,6 +186,7 @@ pub const Change = union(enum) {
     script: Script,
     sources: Sources,
     language: Language,
+    overall_shift: i32,
 
     fn apply(self: Change, settings: *Settings) void {
         switch (self) {
@@ -275,6 +283,8 @@ test "a change out of range is refused and nothing moves" {
         .{ .width = std.math.nan(f32) },
         .{ .sources = twice },
         .{ .sources = local },
+        .{ .overall_shift = 5001 },
+        .{ .overall_shift = -5001 },
     }) |change| {
         try testing.expectError(error.OutOfRange, preferences.commit(change));
         try testing.expectError(error.OutOfRange, preferences.preview(change));

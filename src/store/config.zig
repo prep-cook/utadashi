@@ -148,6 +148,7 @@ test "every field comes back from the file" {
         .script = .as_is,
         .sources = .{ .{ .provider = .lrclib }, .{ .provider = .netease, .enabled = false }, .{ .provider = .qqmusic, .enabled = false }, .{ .provider = .kugou } },
         .language = .zh_cn,
+        .overall_shift = -1200,
     };
     var file: ConfigFile = .{ .path = directory.path };
     try file.save(test_gpa, test_io, written);
@@ -161,6 +162,20 @@ test "a setting the file does not name is the default" {
     var file: ConfigFile = .{ .path = directory.path };
     try testing.expectEqualDeep(Settings{ .size = 50 }, try file.load(test_gpa, test_io, readAll));
     try testing.expectEqual(0.55, (Settings{}).radius);
+}
+
+test "the overall shift is 0 in a file without it, and taken only within its range" {
+    var directory: Directory = try .init();
+    defer directory.deinit();
+    var file: ConfigFile = .{ .path = directory.path };
+    try directory.write("{\"size\": 50}");
+    try testing.expectEqual(0, (try file.load(test_gpa, test_io, readAll)).overall_shift);
+    try directory.write("{\"overall_shift\": -5000}");
+    try testing.expectEqual(-5000, (try file.load(test_gpa, test_io, readAll)).overall_shift);
+    for ([_][]const u8{ "{\"overall_shift\": 5001}", "{\"overall_shift\": -5001}" }) |content| {
+        try directory.write(content);
+        try testing.expectError(error.OutOfRange, file.load(test_gpa, test_io, readAll));
+    }
 }
 
 test "a file older than QQ Music gets it switched on, and keeps everything else" {

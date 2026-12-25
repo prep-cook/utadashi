@@ -115,6 +115,9 @@ pub const Session = struct {
     translated: bool = false,
     /// Translations are shown, by the person's choice.
     translation: bool = true,
+    /// How far the lyrics of every song are shifted besides their own, by the person's
+    /// choice; positive is earlier.
+    overall: Ms = 0,
     /// Until when the notice is shown.
     notice_until: Ms = 0,
     /// The size the notice tells; null for one that tells the shift of the lyrics.
@@ -353,9 +356,9 @@ pub const Session = struct {
         };
         var named = song;
         named.single = !(self.translation and self.translated);
-        const shifted = (position orelse return .{ .view = .{ .song = named } }) + lyrics.adjustment;
+        const shifted = (position orelse return .{ .view = .{ .song = named } }) + lyrics.adjustment + self.overall;
         const cue = timeline.at(lyrics, shifted);
-        const next: ?Ms = if (cue.next) |time| time - lyrics.adjustment else null;
+        const next: ?Ms = if (cue.next) |time| time - lyrics.adjustment - self.overall else null;
         named.countdown = cue.countdown;
         const index = cue.line orelse return .{ .view = .{ .song = named }, .next = next };
         const line = lyrics.lines[index];

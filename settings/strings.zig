@@ -133,5 +133,14 @@ const texts = .{
     .script_hint = .{ .en = "Chinese text only", .zh_tw = "只轉換中文歌詞和翻譯", .zh_cn = "只转换中文歌词和翻译" },
     .word_timing = .{ .en = "Word timing, translation", .zh_tw = "逐字時間、翻譯", .zh_cn = "逐字时间、翻译" },
     .line_timing = .{ .en = "Line timing", .zh_tw = "逐行時間", .zh_cn = "逐行时间" },
+    .overall_timing = .{ .en = "Overall timing", .zh_tw = "整體時間", .zh_cn = "整体时间" },
+    .every_song = .{ .en = "For every song", .zh_tw = "套用到每首歌", .zh_cn = "应用到每首歌" },
+    // "{d}" stands for seconds with one decimal.
+    .shifted_earlier = .{ .en = "{d} s earlier", .zh_tw = "提前 {d} 秒", .zh_cn = "提前 {d} 秒" },
+    .shifted_later = .{ .en = "{d} s later", .zh_tw = "延後 {d} 秒", .zh_cn = "延后 {d} 秒" },
+    .unshifted = .{ .en = "0 s", .zh_tw = "0 秒", .zh_cn = "0 秒" },
+    .shift_earlier = .{ .en = "Lyrics earlier by 0.1 s", .zh_tw = "歌詞提前 0.1 秒", .zh_cn = "歌词提前 0.1 秒" },
+    .shift_later = .{ .en = "Lyrics later by 0.1 s", .zh_tw = "歌詞延後 0.1 秒", .zh_cn = "歌词延后 0.1 秒" },
+    .shift_reset = .{ .en = "Reset overall timing", .zh_tw = "重設整體時間", .zh_cn = "重置整体时间" },
     .results_found = .{ .en = "{d} lyrics found", .zh_tw = "找到 {d} 份歌詞", .zh_cn = "找到 {d} 份歌词" },
 };

@@ -178,6 +178,25 @@ test "the countdown goes by playback time, at its speed and with the shift of th
     try testing.expectEqual(10_900, session.at(9950).next.?);
 }
 
+test "the overall shift moves every song besides its own shift, which it leaves" {
+    var session: Session = .init(testing.allocator);
+    defer session.deinit();
+    try shown(&session);
+    session.overall = 300;
+    // The line from 1000 to 3000 starts at 700.
+    try testing.expect(session.at(699).view == .song);
+    try testing.expectEqual(700, session.at(699).next.?);
+    try testing.expect(session.at(700).view == .lyric);
+    try testing.expectEqual(2700, session.at(700).next.?);
+    try testing.expectEqual(0, session.adjustment());
+    try testing.expectEqual(null, session.notice(0));
+    try testing.expectEqual(100, session.adjust(.earlier, 0).?.adjustment);
+    try testing.expectEqual(600, session.at(599).next.?);
+    session.overall = -300;
+    try testing.expectEqual(1200, session.at(599).next.?);
+    try testing.expectEqual(100, session.adjustment());
+}
+
 test "the fill moves on within a millisecond, at the speed of playback" {
     var session: Session = .init(testing.allocator);
     defer session.deinit();

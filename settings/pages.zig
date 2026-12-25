@@ -78,6 +78,8 @@ pub const Controls = struct {
         var script: usize = @backingInt(settings.script);
         if (self.script.show(f, &scripts, &script, .{ .name = f.string(.script) })) choices.change(.{ .script = @fromBackingInt(@intCast(script)) }, .set);
         display.endRow();
+        var shift = settings.overall_shift;
+        if (display.timing(.{ .label = f.string(.overall_timing), .hint = f.string(.every_song) }, &shift)) choices.change(.{ .overall_shift = shift }, .set);
         display.end();
 
         var order: Section = .begin(f, f.string(.lyric_sources), f.string(.search_order), cell);

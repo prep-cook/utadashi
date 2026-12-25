@@ -418,6 +418,7 @@ test {
     _ = @import("tests_window.zig");
     _ = @import("tests_panel.zig");
     _ = @import("tests_preview.zig");
+    _ = @import("tests_timing.zig");
 }
 
 test "the connection ends, after the last change, while the wallpaper is still being read" {

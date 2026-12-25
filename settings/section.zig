@@ -88,6 +88,37 @@ pub const Section = struct {
         return buttons.button(self.f, label, options);
     }
 
+    /// A row that shifts the lyrics in time: later, how far, earlier and back to none.
+    /// Whether `shift`, in milliseconds and positive for earlier, changed.
+    pub fn timing(self: *Section, names: Names, shift: *i32) bool {
+        self.row(names);
+        defer self.endRow();
+        const f = self.f;
+        const limit = preferences.Settings.shift_limit;
+        const step = preferences.Settings.shift_step;
+        const before = shift.*;
+        _ = f.c.open(.{ .direction = .row, .align_items = .center, .gap = theme.s1 }, null);
+        defer f.c.end();
+        const later_id = f.c.peekId(null);
+        const later = buttons.iconButton(f, .minus, f.string(.shift_later), if (before > -limit) .live else .disabled);
+        // As wide as the longest value, so that the buttons stay where they are.
+        var room: f32 = 0;
+        for ([_]i32{ -limit, 0, limit }) |end_value| room = @max(room, f.textWidth(shiftText(f, end_value), .{}));
+        f.text(shiftText(f, before), .{ .width = @ceil(room), .alignment = .center });
+        const earlier_id = f.c.peekId(null);
+        const earlier = buttons.iconButton(f, .plus, f.string(.shift_earlier), if (before < limit) .live else .disabled);
+        const reset_id = f.c.peekId(null);
+        const reset = buttons.iconButton(f, .rotate_ccw, f.string(.shift_reset), if (before != 0) .live else .disabled);
+        // The button that was used may now be off: the keyboard goes to one that is not.
+        if (before <= -limit and f.c.focus == later_id) f.c.focusId(earlier_id);
+        if (before >= limit and f.c.focus == earlier_id) f.c.focusId(later_id);
+        if (before == 0 and f.c.focus == reset_id) f.c.focusId(later_id);
+        if (later) shift.* = @max(before - step, -limit);
+        if (earlier) shift.* = @min(before + step, limit);
+        if (reset) shift.* = 0;
+        return shift.* != before;
+    }
+
     /// The lyric sources in their order: what each offers, and its switch. Whether `order` changed.
     pub fn sources(self: *Section, order: *preferences.Sources) bool {
         const before = order.*;
@@ -128,3 +159,12 @@ pub const Section = struct {
         return if (up) .up else if (down) .down else .none;
     }
 };
+
+/// How far `shift` ms moves the lyrics, in words.
+fn shiftText(f: Frame, shift: i32) []const u8 {
+    if (shift == 0) return f.string(.unshifted);
+    const before, const after = std.mem.cut(u8, f.string(if (shift > 0) .shifted_earlier else .shifted_later), "{d}").?;
+    const size = @abs(shift);
+    const tenth = theme.second / theme.decimal;
+    return f.c.print("{s}{d}.{d}{s}", .{ before, size / theme.second, size % theme.second / tenth, after });
+}

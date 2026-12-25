@@ -116,6 +116,7 @@ fn run(init: std.process.Init, language: text.Language) !u8 {
         .hidden = placement.hidden,
     };
     app.current.translation = chosen.translation;
+    app.current.overall = chosen.overall_shift;
     defer app.deinit();
     defer spoken = app.settings.shown.language.resolve(language);
     app.loop() catch |err| switch (err) {
@@ -491,6 +492,7 @@ const App = struct {
         const now = &self.settings.shown;
         if (std.meta.eql(before, now.*)) return;
         self.current.translation = now.translation;
+        self.current.overall = now.overall_shift;
         self.current.sized(now.size);
         self.scene.setLanguage(now.language.resolve(self.system_language));
         // The cache answers for the same song in another script. New sources count
