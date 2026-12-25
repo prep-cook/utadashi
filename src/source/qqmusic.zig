@@ -1,7 +1,8 @@
-//! QQ Music: search and lyrics. The search is its older one: the newer, at the address
-//! the lyrics come from, refused most searches without an account (code 2001, seen on
-//! 2026-12-25). The endpoints are unofficial, so every field of a reply may be missing
-//! or of another type.
+//! QQ Music: search and lyrics. Its two real searches are of no use: the newer refused most
+//! requests without an account (code 2001) and the older failed them all with status 500, both
+//! seen on 2026-12-25. So the songs are those its search field suggests, up to four, and
+//! a second request tells their lengths. The endpoints are unofficial, so every field of a reply
+//! may be missing or of another type.
 
 const std = @import("std");
 const types = @import("types");
@@ -14,7 +15,13 @@ const Value = std.json.Value;
 /// HTTP 200 and puts its own error in `code`.
 pub const Error = error{ InvalidReply, ServiceRefused };
 
-const search_url = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=10&w=";
+const search_url = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?format=json&key=";
+const songs_url = lyric_url ++ "?data=";
+/// Asks for the songs of some IDs; `types` has a zero for each.
+const songs_query = "{{\"songs\":{{\"module\":\"music.trackInfo.UniformRuleCtrl\",\"method\":\"CgiGetTrackInfo\"," ++
+    "\"param\":{{\"ids\":[{s}],\"types\":[{s}]}}}}}}";
+/// More than it suggests.
+const max_songs = 10;
 const lyric_url = "https://u.y.qq.com/cgi-bin/musicu.fcg";
 /// Asks for the word-timed text of a song, or its LRC when it has none, and the
 /// translation, all under the cipher.
@@ -38,9 +45,10 @@ pub fn search(gpa: std.mem.Allocator, fetcher: http.Fetcher, query: []const u8) 
     const reply = try accepted(try shared.getJson(arena, fetcher, .{ .url = url, .headers = headers }));
     const data = shared.object(reply.get("data")) orelse return error.InvalidReply;
     const result = shared.object(data.get("song")) orelse return error.InvalidReply;
-    const list = result.get("list") orelse return error.InvalidReply;
+    const list = result.get("itemlist") orelse return error.InvalidReply;
     if (list != .array) return error.InvalidReply;
-    const songs = list.array.items;
+    if (list.array.items.len == 0) return &.{};
+    const songs = try details(arena, fetcher, list.array.items);
 
     var found: std.ArrayList(types.Candidate) = .empty;
     errdefer {
@@ -49,7 +57,7 @@ pub fn search(gpa: std.mem.Allocator, fetcher: http.Fetcher, query: []const u8) 
     }
     for (songs) |value| {
         const song = shared.object(value) orelse continue;
-        const id = positive(song.get("songid")) orelse continue;
+        const id = positive(song.get("id")) orelse continue;
         try found.ensureUnusedCapacity(gpa, 1);
         found.appendAssumeCapacity(try candidate(gpa, arena, id, song));
     }
@@ -58,18 +66,41 @@ pub fn search(gpa: std.mem.Allocator, fetcher: http.Fetcher, query: []const u8) 
     return found.toOwnedSlice(gpa);
 }
 
+/// The songs that `suggested` names, with their lengths.
+fn details(arena: std.mem.Allocator, fetcher: http.Fetcher, suggested: []const Value) ![]const Value {
+    var ids: std.ArrayList(u8) = .empty;
+    var zeros: std.ArrayList(u8) = .empty;
+    for (suggested[0..@min(suggested.len, max_songs)]) |value| {
+        const song = shared.object(value) orelse continue;
+        const id = std.fmt.parseInt(u63, shared.string(song.get("id")), 10) catch continue;
+        const comma = if (ids.items.len > 0) "," else "";
+        try ids.print(arena, "{s}{d}", .{ comma, id });
+        try zeros.print(arena, "{s}0", .{comma});
+    }
+    // Songs without one usable ID mean the reply changed, not that nothing matched.
+    if (ids.items.len == 0) return error.InvalidReply;
+    const query = try arena.print(songs_query, .{ ids.items, zeros.items });
+    const url = try arena.printSentinel("{s}{s}", .{ songs_url, try shared.encode(arena, query) }, 0);
+    const reply = try accepted(try shared.getJson(arena, fetcher, .{ .url = url, .headers = headers }));
+    const answer = try accepted(reply.get("songs") orelse return error.InvalidReply);
+    const data = shared.object(answer.get("data")) orelse return error.InvalidReply;
+    const tracks = data.get("tracks") orelse return error.InvalidReply;
+    return if (tracks == .array) tracks.array.items else error.InvalidReply;
+}
+
 fn candidate(gpa: std.mem.Allocator, scratch: std.mem.Allocator, id: i64, song: std.json.ObjectMap) !types.Candidate {
     const id_text = try gpa.print("{d}", .{id});
     errdefer gpa.free(id_text);
-    const title = try gpa.dupe(u8, shared.string(song.get("songname")));
+    const title = try gpa.dupe(u8, shared.string(song.get("name")));
     errdefer gpa.free(title);
     const artist = try gpa.dupe(u8, try shared.performers(scratch, song.get("singer")));
     errdefer gpa.free(artist);
+    const album = shared.object(song.get("album"));
     return .{
         .song = .{ .provider = .qqmusic, .id = id_text },
         .title = title,
         .artist = artist,
-        .album = try gpa.dupe(u8, shared.string(song.get("albumname"))),
+        .album = try gpa.dupe(u8, if (album) |named| shared.string(named.get("name")) else ""),
         .duration = if (positive(song.get("interval"))) |seconds| seconds *| std.time.ms_per_s else null,
     };
 }
@@ -150,9 +181,10 @@ fn positive(value: ?Value) ?i64 {
 
 const testing = std.testing;
 
-/// Answers one request with `reply` and keeps what was asked.
+/// Answers with `reply`, the second request with `then`, and keeps what was asked.
 const Recorded = struct {
     reply: []const u8,
+    then: ?[]const u8 = null,
     asked: std.ArrayList(u8) = .empty,
 
     fn fetcher(self: *Recorded) http.Fetcher {
@@ -163,6 +195,9 @@ const Recorded = struct {
         const self: *Recorded = @ptrCast(@alignCast(context));
         try self.asked.print(testing.allocator, "{s}\n{s}\n", .{ request.url, request.body orelse "" });
         for (request.headers) |header| try self.asked.print(testing.allocator, "{s}\n", .{header});
+        defer if (self.then) |next| {
+            self.reply = next;
+        };
         return gpa.dupe(u8, self.reply);
     }
 
@@ -174,22 +209,33 @@ const Recorded = struct {
 /// Entries of replies recorded on 2026-12-25, cut to the fields that are read and a few
 /// others. Then one that names no song, and one with nothing else.
 const recorded_search =
-    \\{"code":0,"data":{"keyword":"x","song":{"curnum":4,"curpage":1,"list":[
-    \\{"albumid":8220,"albumname":"叶惠美","interval":269,"lyric":"","singer":[{"id":4558,"mid":"0025NhlN2yWrP4","name":"周杰伦"}],"songid":97773,"songmid":"0039MnYb0qxYhV","songname":"晴天"},
-    \\{"albumname":"Shape Of You (Elephante Remix)","interval":201,"singer":[{"name":"Elephante"},{"id":1},{"name":"Ed Sheeran"}],"songid":238194620,"songname":"Shape Of You (Elephante Remix)"},
-    \\{"albumname":"a","interval":1,"singer":[],"songid":0,"songname":"b"},
-    \\{"songid":5,"interval":"9","singer":{},"songname":7}
-    \\],"totalnum":4}},"message":"","subcode":0}
+    \\{"code":0,"data":{"album":{"count":0,"itemlist":[]},"song":{"count":3,"itemlist":[
+    \\{"docid":"97773","id":"97773","mid":"0039MnYb0qxYhV","name":"晴天","singer":"周杰伦"},
+    \\{"id":"238194620","name":"Shape Of You (Elephante Remix)"},{"id":5},{"id":"x"},7
+    \\],"name":"单曲"}},"subcode":0}
+;
+const recorded_songs =
+    \\{"code":0,"ts":1798172483286,"songs":{"code":0,"data":{"tracks":[
+    \\{"id":97773,"name":"晴天","interval":269,"singer":[{"id":4558,"name":"周杰伦"}],"album":{"id":8220,"name":"叶惠美"}},
+    \\{"id":238194620,"name":"Shape Of You (Elephante Remix)","interval":201,"singer":[{"name":"Elephante"},{"id":1},{"name":"Ed Sheeran"}]},
+    \\{"id":0,"name":"b","interval":1,"singer":[]},
+    \\{"id":5,"interval":"9","singer":{},"name":7,"album":3}
+    \\]}}}
 ;
 
-test "search reads each song, with every performer and the length in milliseconds" {
-    var recorded: Recorded = .{ .reply = recorded_search };
+test "search asks for the songs suggested, with every performer and the length in milliseconds" {
+    var recorded: Recorded = .{ .reply = recorded_search, .then = recorded_songs };
     defer recorded.deinit();
     const found = try search(testing.allocator, recorded.fetcher(), "晴 a&b");
     defer freeCandidates(testing.allocator, found);
 
-    // Nothing but the words of the search leaves the computer.
-    try testing.expectEqualStrings(search_url ++ "%E6%99%B4%20a%26b\n\nReferer: https://y.qq.com/\nUser-Agent: Mozilla/5.0\n", recorded.asked.items);
+    // Nothing but the words of the search leaves the computer, and then the songs' IDs.
+    const asked_by = "\n\nReferer: https://y.qq.com/\nUser-Agent: Mozilla/5.0\n";
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const wanted = try shared.encode(arena.allocator(), "{\"songs\":{\"module\":\"music.trackInfo.UniformRuleCtrl\",\"method\":\"CgiGetTrackInfo\",\"param\":{\"ids\":[97773,238194620],\"types\":[0,0]}}}");
+    const expected = try arena.allocator().print("{s}%E6%99%B4%20a%26b{s}{s}{s}{s}", .{ search_url, asked_by, songs_url, wanted, asked_by });
+    try testing.expectEqualStrings(expected, recorded.asked.items);
     try testing.expectEqual(3, found.len);
     try testing.expectEqualDeep(types.Candidate{
         .song = .{ .provider = .qqmusic, .id = "97773" },
@@ -203,7 +249,7 @@ test "search reads each song, with every performer and the length in millisecond
 }
 
 test "a search without a match finds nothing" {
-    var recorded: Recorded = .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"curnum\":0,\"list\":[],\"totalnum\":0}},\"message\":\"no results\",\"subcode\":10003}" };
+    var recorded: Recorded = .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"count\":0,\"itemlist\":[]}},\"subcode\":0}", .then = "" };
     defer recorded.deinit();
     const found = try search(testing.allocator, recorded.fetcher(), "x");
     defer freeCandidates(testing.allocator, found);
@@ -211,20 +257,25 @@ test "a search without a match finds nothing" {
 }
 
 test "a broken or refusing reply to a search is a named error" {
-    const cases = [_]struct { reply: []const u8, err: anyerror }{
-        .{ .reply = "<html>", .err = error.InvalidReply },
-        .{ .reply = recorded_search[0 .. recorded_search.len / 2], .err = error.InvalidReply },
-        .{ .reply = "[]", .err = error.InvalidReply },
-        .{ .reply = "{\"data\":{\"song\":{\"list\":[]}}}", .err = error.InvalidReply },
-        .{ .reply = "{\"code\":2001,\"data\":{\"song\":{\"list\":[]}}}", .err = error.ServiceRefused },
-        .{ .reply = "{\"code\":0}", .err = error.InvalidReply },
-        .{ .reply = "{\"code\":0,\"data\":{\"song\":[]}}", .err = error.InvalidReply },
-        .{ .reply = "{\"code\":0,\"data\":{\"song\":{}}}", .err = error.InvalidReply },
-        .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"list\":{}}}}", .err = error.InvalidReply },
-        .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"list\":[{\"songid\":\"1\"},{\"songid\":-1},3]}}}", .err = error.InvalidReply },
+    const cases = [_]struct { reply: []const u8 = recorded_search, then: []const u8 = "", err: anyerror = error.InvalidReply }{
+        .{ .reply = "<html>" },
+        .{ .reply = recorded_search[0 .. recorded_search.len / 2] },
+        .{ .reply = "[]" },
+        .{ .reply = "{\"data\":{\"song\":{\"itemlist\":[]}}}" },
+        .{ .reply = "{\"code\":2001,\"data\":{\"song\":{\"itemlist\":[]}}}", .err = error.ServiceRefused },
+        .{ .reply = "{\"code\":0}" },
+        .{ .reply = "{\"code\":0,\"data\":{\"song\":[]}}" },
+        .{ .reply = "{\"code\":0,\"data\":{\"song\":{}}}" },
+        .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"itemlist\":{}}}}" },
+        .{ .reply = "{\"code\":0,\"data\":{\"song\":{\"itemlist\":[{\"id\":1},{\"id\":\"-1\"},3]}}}" },
+        .{ .then = "<html>" },
+        .{ .then = "{\"code\":0}" },
+        .{ .then = "{\"code\":0,\"songs\":{\"code\":2001}}", .err = error.ServiceRefused },
+        .{ .then = "{\"code\":0,\"songs\":{\"code\":0,\"data\":{\"tracks\":3}}}" },
+        .{ .then = "{\"code\":0,\"songs\":{\"code\":0,\"data\":{\"tracks\":[{\"id\":\"1\"},{\"id\":-1},3]}}}" },
     };
     for (cases) |case| {
-        var recorded: Recorded = .{ .reply = case.reply };
+        var recorded: Recorded = .{ .reply = case.reply, .then = case.then };
         defer recorded.deinit();
         try testing.expectError(case.err, search(testing.allocator, recorded.fetcher(), "q"));
     }

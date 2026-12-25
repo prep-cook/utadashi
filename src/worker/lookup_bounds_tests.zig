@@ -49,13 +49,15 @@ fn expectMost(bench: *Bench, comptime count: usize, requests: usize) !void {
     bench.replies = &.{
         .{ .at = "s=%E6%99%B4%E5%A4%A9%20%E5%91%A8%E6%9D%B0%E5%80%AB", .body = netease_none.body },
         .{ .at = "keyword=%E5%91%A8%E6%9D%B0%E5%80%AB%20-%20%E6%99%B4%E5%A4%A9", .body = kugou_none.body },
-        .{ .at = "w=%E6%99%B4%E5%A4%A9%20%E5%91%A8%E6%9D%B0%E5%80%AB", .body = qqmusic_fixtures.found("").body },
+        .{ .at = "key=%E6%99%B4%E5%A4%A9%20%E5%91%A8%E6%9D%B0%E5%80%AB", .body = qqmusic_fixtures.found("{\"id\":\"77\"}").body },
+        .{ .at = "%5B77%5D", .body = qqmusic_fixtures.details("{\"id\":77,\"name\":\"x\"}").body },
         .{ .at = "q=%E6%99%B4%E5%A4%A9%20%E5%91%A8%E6%9D%B0%E5%80%AB", .body = lrclib_none.body },
         neteaseFound(netease),
         netease_nothing,
         kugouFound(kugou),
         .{ .at = kugou_download, .body = "{\"status\":200}" },
-        qqmusic_fixtures.found(qqmusic),
+        qqmusic_fixtures.suggested,
+        qqmusic_fixtures.details(qqmusic),
         .{ .at = qqmusic_fixtures.words_at, .body = "{\"code\":0,\"lyric\":{\"code\":0,\"data\":{\"lyric\":\"\"}}}" },
         .{ .at = lrclib_search, .body = "[" ++ lrclib ++ "]" },
         .{ .at = lrclib_lyrics, .body = "{}" },
@@ -65,18 +67,18 @@ fn expectMost(bench: *Bench, comptime count: usize, requests: usize) !void {
     try bench.expectNone(track, .missing, requests);
 }
 
-test "one song causes at most 17 requests, and 41 once lyrics were refused" {
+test "one song causes at most 19 requests, and 43 once lyrics were refused" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try expectMost(&bench, 3, 17);
+    try expectMost(&bench, 3, 19);
     var track = traditional;
     track.url = "https://music.163.com/#/song?id=99";
     // Any refusal; the answers without lyrics are forgotten with the old store.
     bench.deinit();
     try bench.init();
     try bench.store.refuse(gpa, track, .{ .provider = .local, .id = "" });
-    try expectMost(&bench, 9, 41);
+    try expectMost(&bench, 9, 43);
 }
 
 /// A download of LRC with one line, "copy" at 1 s, under a header of its own.

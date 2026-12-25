@@ -225,8 +225,8 @@ test "a song that has no words ends the lookup, also from the cache" {
     defer gpa.free(text);
     const body = try bench.arena.allocator().print("{{\"code\":0,\"lyric\":{{\"code\":0,\"data\":{{\"lyric\":\"{s}\"}}}}}}", .{text});
     bench.sources = .{ .{ .provider = .qqmusic }, .{ .provider = .netease }, .{ .provider = .kugou }, .{ .provider = .lrclib } };
-    bench.replies = &.{ qqmusic_fixtures.found(qqmusic_fixtures.song("3")), .{ .at = qqmusic_fixtures.words_at, .body = body }, netease_one, netease_words };
-    try bench.expectNone(playing, .missing, 2);
+    bench.replies = &.{ qqmusic_fixtures.suggested, qqmusic_fixtures.details(qqmusic_fixtures.song("3")), .{ .at = qqmusic_fixtures.words_at, .body = body }, netease_one, netease_words };
+    try bench.expectNone(playing, .missing, 3);
 }
 
 test "the song page of one without words ends the lookup" {

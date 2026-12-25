@@ -131,6 +131,7 @@ pub const Worker = struct {
     script: Script,
     /// `Lookup.amll_rests`.
     amll_rests: types.Ms = 0,
+    rests: Lookup.Rests = .initFill(0),
     files: settings_files.Files,
     locale: []const u8,
     /// The sequence number of the newest lookup asked for. A running one with
@@ -402,6 +403,7 @@ pub const Worker = struct {
                     .cancelled = self.cancelled(),
                     .script = &self.script,
                     .amll_rests = &self.amll_rests,
+                    .rests = &self.rests,
                     .sources = request.search.sources,
                     .track = request.track,
                 };

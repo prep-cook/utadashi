@@ -89,6 +89,7 @@ pub const Bench = struct {
     limited: std.ArrayList(bool) = .empty,
     limits: std.ArrayList(c_long) = .empty,
     patience: types.Ms = 3_000,
+    rests: Lookup.Rests = .initFill(0),
     /// QQ Music is off, where a test does not turn it on: it would only add a request.
     sources: preferences.Sources = without_qqmusic,
     cancelled: bool = false,
@@ -154,6 +155,7 @@ pub const Bench = struct {
             .cancelled = .{ .context = self, .check = isCancelled },
             .script = &self.script,
             .amll_rests = &self.amll.rests,
+            .rests = &self.rests,
             .sources = self.sources,
             .track = track,
             .patience = self.patience,

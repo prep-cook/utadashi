@@ -22,6 +22,10 @@ const tries = 2;
 const tries_after_refusal = 8;
 /// How long the sources are given, all together, to better line times already found.
 const patience_ms: types.Ms = 3_000;
+/// How long a source that failed is left alone while others answered: where one cannot be
+/// reached from, each song would wait for it anew.
+const rest_ms: types.Ms = 5 * std.time.ms_per_min;
+
 /// Lengths are compared by steps of this: the nearest step wins, and word times decide
 /// only within one.
 const step_ms = 1_500;
@@ -71,6 +75,9 @@ const Finds = struct {
 };
 
 pub const Lookup = struct {
+    /// Until when each source is not asked, on the monotonic clock, kept from song to song.
+    pub const Rests = std.EnumArray(types.Provider, types.Ms);
+
     /// Allocates the answer.
     gpa: std.mem.Allocator,
     /// Holds what only this lookup needs.
@@ -85,12 +92,17 @@ pub const Lookup = struct {
     script: *Script,
     /// Until when AMLL is not asked, on the monotonic clock, kept from song to song.
     amll_rests: ?*types.Ms = null,
+    rests: ?*Rests = null,
     /// The online sources, in the order they are asked.
     sources: preferences.Sources = (preferences.Search{}).sources,
     track: types.Track,
     state: storage.TrackState = .{},
-    /// A service could not be asked, so "nothing found" is not the whole answer.
+    /// Lyrics that are there could not be had, so "nothing found" is not the whole answer.
     failed: bool = false,
+    /// A service answered a search, and one did not. Without any answer it is the network,
+    /// which may be back in a moment.
+    answered: bool = false,
+    unheard: bool = false,
     /// `patience_ms`, which a test shortens.
     patience: types.Ms = patience_ms,
     /// On the monotonic clock, once lyrics are held: no request lasts beyond it.
@@ -142,9 +154,10 @@ pub const Lookup = struct {
 
     /// Asks the online sources, as few times as it takes. The second query goes to all of
     /// them when the first turned up no lyrics, and else to those that had nothing that
-    /// fits. The most one lookup asks is 17 requests, those to AMLL aside: the song a URL
-    /// names (1, by `run`), then at each of the four two searches and the lyrics of two
-    /// results. After a refusal it is 8 results each and 41 requests.
+    /// fits. The most one lookup asks is 19 requests, those to AMLL aside: the song a URL
+    /// names (1, by `run`), then at each of the four two searches, which are two requests
+    /// each at QQ Music, and the lyrics of two results. After a refusal it is 8 results each
+    /// and 43 requests.
     pub fn search(self: *Lookup) !types.Answer {
         var finds: Finds = .{};
         for (try match.queries(self.arena, self.track)) |query| {
@@ -165,16 +178,30 @@ pub const Lookup = struct {
     fn ask(self: *Lookup, query: types.Query, finds: *Finds) !bool {
         var answered = false;
         var asked: std.EnumSet(types.Provider) = .empty;
+        var silent: std.EnumSet(types.Provider) = .empty;
         while (self.next(asked, finds)) |provider| {
             asked.insert(provider);
             const results = self.candidates(provider, query) catch |err| {
-                try self.unanswered(provider, err);
+                try noted(provider, err);
+                // What was cut short for the patience's sake tells nothing.
+                if (!self.expired()) silent.insert(provider);
+                self.unheard = true;
                 continue;
             };
             answered = true;
+            self.rest(&silent);
             try self.take(provider, results, finds);
         }
         return answered;
+    }
+
+    /// A source has answered, so the network is there, and `silent` failed by themselves.
+    fn rest(self: *Lookup, silent: *std.EnumSet(types.Provider)) void {
+        self.answered = true;
+        const rests = self.rests orelse return;
+        var each = silent.iterator();
+        while (each.next()) |provider| rests.set(provider, self.monotonic() + rest_ms);
+        silent.* = .empty;
     }
 
     /// The first source in the person's order that is not in `asked` and may better `finds`.
@@ -184,6 +211,7 @@ pub const Lookup = struct {
         for (self.sources) |setting| {
             const provider = setting.provider;
             if (!setting.enabled or asked.contains(provider) or !self.mayOffer(provider, finds)) continue;
+            if (self.rests) |rests| if (self.monotonic() < rests.get(provider)) continue;
             // Once the patience runs, LRCLIB goes before the others: it answers in a third
             // of a second, while QQ Music's search takes 1 to 3 s (seen on 2026-12-25).
             // It takes nothing from their lyrics of the same length, which have word times.
@@ -368,12 +396,16 @@ pub const Lookup = struct {
 
     /// A provider that could not be asked does not stop the others.
     pub fn unanswered(self: *Lookup, provider: types.Provider, err: anyerror) !void {
+        try noted(provider, err);
+        self.failed = true;
+    }
+
+    fn noted(provider: types.Provider, err: anyerror) !void {
         switch (err) {
             error.OutOfMemory, error.Cancelled => return err,
             else => {},
         }
         std.log.warn("{t} gave no answer: {t}", .{ provider, err });
-        self.failed = true;
     }
 
     pub fn enabled(self: *const Lookup, provider: types.Provider) bool {
@@ -384,7 +416,7 @@ pub const Lookup = struct {
     }
 
     fn nothing(self: *const Lookup) types.Answer {
-        return if (self.failed) .offline else .missing;
+        return if (self.failed or self.unheard and !self.answered) .offline else .missing;
     }
 
     fn refused(self: *const Lookup, song: SongId) bool {
