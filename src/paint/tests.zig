@@ -137,7 +137,10 @@ test "the width follows the longer row up to the maximum, and the height follows
     try std.testing.expect(two.surface.height > short.surface.height);
     // A line without a translation in a translated song keeps the row.
     try std.testing.expectEqual(two.surface.height, layOut(&painter, translated("Hi", ""), 2000).surface.height);
-    try std.testing.expect(layOut(&painter, status("waiting"), 2000).surface.height < short.surface.height);
+    // A state without a song: the height of a lyric, not the width of the translation before it.
+    const waiting = layOut(&painter, status("waiting"), 2000);
+    try std.testing.expectEqual(two.surface.height, waiting.surface.height);
+    try std.testing.expect(waiting.surface.width < two.surface.width);
     try std.testing.expectEqual(500, layOut(&painter, lyric("夜明けの街を歩く and keep on walking", .{}), 500).surface.width);
     const none = lyric("", .{});
     try std.testing.expectEqual(paint.barWidth(none) + 2 * tokens.margin_x, layOut(&painter, none, 2000).surface.width);

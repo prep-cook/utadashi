@@ -256,7 +256,7 @@ pub const Panel = struct {
             /// an empty string for a line without one, which keeps the row.
             translation: ?[]const u8 = null,
         },
-        /// A state without a song, such as "waiting for playback".
+        /// A state without a song, such as "waiting for playback", in a card as high as a lyric's.
         status: Status,
         /// The song's name wherever no line is shown, in a card the size of a lyric's.
         song: Card,
@@ -272,6 +272,9 @@ pub const Panel = struct {
         widest: ?[]const u8 = null,
         /// Tells what was just changed, and is as bright as a line that has been sung.
         told: bool = false,
+        /// Of a state without a song: its card is as high as that of a lyric without a
+        /// translation, not of one with it.
+        single: bool = false,
     };
 
     /// `title` at the size of a lyric and `below` at the size of a translation. Null

@@ -66,6 +66,25 @@ test "a break, a lookup and waiting keep the height of the lyric card" {
     try testing.expectEqual(single, (try step(&scene, state, 3)).?.layout.card.height);
 }
 
+test "waiting without context rows keeps the height of the lyric card, translations shown or not" {
+    var scene: Scene = .init(testing.allocator, .en);
+    defer scene.deinit();
+    var state = shown;
+    state.context = false;
+    for ([_]?[]const u8{ "a translation", null }, 0..) |translation, index| {
+        state.translation = translation != null;
+        state.view = singing(translation, "after");
+        const at: f64 = @floatFromInt(index * 1000);
+        const height = (try step(&scene, state, at)).?.layout.card.height;
+        state.view = .waiting;
+        try testing.expectEqual(height, (try step(&scene, state, at + 1)).?.layout.card.height);
+        // Turning the wheel says the size in the same card.
+        state.notice = .{ .size = 40 };
+        try testing.expectEqual(height, (try step(&scene, state, at + 2)).?.layout.card.height);
+        state.notice = null;
+    }
+}
+
 test "an output that cannot hold the rows and the bar shows the card without them" {
     var state = shown;
     state.style.size = 96;

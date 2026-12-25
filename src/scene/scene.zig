@@ -518,13 +518,13 @@ pub const Scene = struct {
             const second = switch (state.view) {
                 .lyric => |lyric| lyric.translation != null,
                 .song, .searching, .no_lyrics, .offline => |song| !song.single,
-                else => return .{ .status = .{ .text = line, .told = true } },
+                else => return .{ .status = .{ .text = line, .told = true, .single = !state.translation } },
             };
             // As sung, or it would be as dim as the words still to come.
             return .{ .lyric = .{ .text = line, .sung = .{ .to = line.len, .fraction = 1 }, .translation = if (second) "" else null } };
         }
         return switch (state.view) {
-            .waiting => .{ .status = .{ .text = text.get(self.language, .waiting) } },
+            .waiting => .{ .status = .{ .text = text.get(self.language, .waiting), .single = !state.translation } },
             .song => |song| .{ .song = try self.songCard(song, if (song.countdown) |seconds| .{ .seconds = seconds } else null) },
             .searching => |song| .{ .song = try self.songCard(song, .{ .state = .searching }) },
             .no_lyrics => |song| .{ .song = try self.songCard(song, .{ .state = .no_lyrics }) },

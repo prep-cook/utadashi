@@ -144,8 +144,12 @@ const Shown = struct {
         }
         self.source = sourceOf(panel.content);
         self.sung = if (panel.content == .status and panel.content.status.told) .{ .to = panel.content.status.text.len, .fraction = 1 } else .{};
-        self.translated = panel.content == .song and panel.content.song.below != null;
-        self.blank = self.translated and panel.content.song.below.?.text.len == 0 and panel.content.song.below.?.tail.len == 0;
+        self.translated = keepsTranslation(panel.content);
+        self.blank = self.translated and switch (panel.content) {
+            .lyric => unreachable,
+            .status => true,
+            .song => |card| card.below.?.text.len == 0 and card.below.?.tail.len == 0,
+        };
         // Cutting a text takes several shapings, so only when something it depends on changes.
         var hash: std.hash.Wyhash = .init(self.source);
         hash.update(std.mem.asBytes(&room));
@@ -194,14 +198,14 @@ const Shown = struct {
 
     /// In whole logical pixels.
     fn cardSize(self: *const Shown, metrics: tokens.Metrics, available: f64) types.Size {
-        return .{ .width = @trunc(self.cardWidth(metrics, available)), .height = @trunc(rowsHeight(metrics, self.context, self.kind == .status, self.translated)) };
+        return .{ .width = @trunc(self.cardWidth(metrics, available)), .height = @trunc(rowsHeight(metrics, self.context, self.translated)) };
     }
 
     /// Logical width of a card that fits the content and `Panel.min_width`, at most
     /// `available`. A card is never narrower than the two ends of its shadow.
     fn cardWidth(self: *const Shown, metrics: tokens.Metrics, available: f64) f64 {
         var content = @max(self.line.width(), self.held);
-        if (self.translated) content = @max(content, self.translation.width());
+        if (self.translated and !self.blank) content = @max(content, self.translation.width());
         if (self.context) content = @max(content, self.before.width(), self.after.width());
         const wanted = @min(2 * @ceil(@max(content + 2 * metrics.pad_x, self.min_width) / 2), 2 * @floor(available / 2));
         return @max(2 * @ceil(leastCard(metrics) / 2), wanted);
@@ -226,11 +230,19 @@ pub fn widest(style: types.Style, output: u32) u32 {
 }
 
 /// `translated` is for a translation row or the room of one.
-fn rowsHeight(metrics: tokens.Metrics, context: bool, status: bool, translated: bool) f64 {
-    if (context) return contextCardHeight(metrics, translated or status);
-    const first = if (status) metrics.status_row else metrics.lyric_row;
-    if (!translated) return first + 2 * metrics.pad_single;
-    return metrics.pad_top + first + metrics.translation_row + metrics.pad_bottom;
+fn rowsHeight(metrics: tokens.Metrics, context: bool, translated: bool) f64 {
+    if (context) return contextCardHeight(metrics, translated);
+    if (!translated) return metrics.lyric_row + 2 * metrics.pad_single;
+    return metrics.pad_top + metrics.lyric_row + metrics.translation_row + metrics.pad_bottom;
+}
+
+/// Whether the card has a translation row or the room of one.
+fn keepsTranslation(content: types.Panel.Content) bool {
+    return switch (content) {
+        .status => |status| !status.single,
+        .song => |card| card.below != null,
+        .lyric => |lyric| lyric.translation != null,
+    };
 }
 
 /// `translated` is for a translation row or the room of one.
@@ -240,15 +252,9 @@ fn contextCardHeight(metrics: tokens.Metrics, translated: bool) f64 {
 }
 
 /// The height of the card of `panel` in whole logical pixels, known before it is prepared:
-/// no text changes it. With context rows, a status, which is of no song yet, takes the height
-/// of a translated line.
+/// no text changes it.
 pub fn heightOf(panel: types.Panel) u32 {
-    const translated = switch (panel.content) {
-        .status => false,
-        .song => |card| card.below != null,
-        .lyric => |lyric| lyric.translation != null,
-    };
-    return @trunc(rowsHeight(.of(panel.style), panel.context != null, panel.content == .status, translated));
+    return @trunc(rowsHeight(.of(panel.style), panel.context != null, keepsTranslation(panel.content)));
 }
 
 /// What the rows of one frame share.
