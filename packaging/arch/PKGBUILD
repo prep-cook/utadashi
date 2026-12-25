@@ -1,8 +1,8 @@
 url='https://github.com/prep-cook/utadashi'
 
 pkgname=utadashi
-pkgver=0.1.0beta1
-_version=0.1.0-beta.1
+pkgver=0.1.0beta2
+_version=0.1.0-beta.2
 pkgrel=1
 pkgdesc='Synced lyrics of the playing song over a Wayland desktop'
 arch=('x86_64')
@@ -11,7 +11,8 @@ license=('AGPL-3.0-or-later AND Apache-2.0 AND HPND AND ISC AND LGPL-2.1-or-late
 depends=('cairo' 'curl' 'dbus' 'expat' 'fontconfig' 'glib2' 'glibc' 'gtk4' 'libglvnd' 'opencc' 'pango' 'sqlite' 'wayland')
 makedepends=('pkgconf' 'wayland-protocols' 'zig>=0.17.1')
 source=("$url/releases/download/v$_version/$pkgname-$_version.tar.gz")
-sha256sums=('afd5419787def713507953142618946f48b9d117e34472b63d9fbdf56f5506fa')
+# updpkgsums fills this in once the archive is published.
+sha256sums=('SKIP')
 
 _options=(-Doptimize=ReleaseSafe -Dcpu=baseline)
 
