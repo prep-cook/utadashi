@@ -81,6 +81,8 @@ fn metadata(arena: std.mem.Allocator, value: *bus.Reader, result: *Snapshot) !vo
         var field = entry.enter() orelse continue;
         if (std.mem.eql(u8, key, "mpris:trackid")) {
             result.id = field.string() orelse "";
+        } else if (std.mem.eql(u8, key, "kde:pid")) {
+            result.process = std.math.cast(u32, field.int() orelse 0) orelse 0;
         } else if (std.mem.eql(u8, key, "xesam:title")) {
             track.title = field.string() orelse "";
         } else if (std.mem.eql(u8, key, "xesam:album")) {

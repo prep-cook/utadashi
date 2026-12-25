@@ -12,6 +12,9 @@ const carried_min: Ms = 2000;
 /// How close its first position must be to where the previous track's clock stood.
 const carried_tolerance: Ms = 2000;
 
+/// How near to the length of a pause a jump must be to be that pause.
+const pause_tolerance: Ms = 250;
+
 /// Every `now` is monotonic milliseconds. Reports are raw player positions.
 pub const Clock = struct {
     /// The position at `at`, on the player's own timeline; null before the first report.
@@ -23,6 +26,15 @@ pub const Clock = struct {
     rate: f64 = 1,
     /// Where the current song starts on the player's timeline.
     offset: Ms = 0,
+    /// Chrome counts a pause as playback once it goes on, until the page tells it the position
+    /// anew. How far its reports are ahead for that reason; the anchor is without it.
+    ahead: Ms = 0,
+    /// Whether the player may do so: only browsers are known to.
+    counts_pauses: bool = false,
+    /// When the pause began, while there is one.
+    paused: ?Ms = null,
+    /// Playback time of the pauses that ended since a report last moved: what it may jump by.
+    idle: Ms = 0,
 
     /// Position within the song at `now`.
     pub fn position(self: Clock, now: Ms) ?Ms {
@@ -33,8 +45,7 @@ pub const Clock = struct {
     fn running(self: Clock, now: Ms) ?Ms {
         const anchor = self.anchor orelse return null;
         if (!self.playing) return anchor;
-        const elapsed: f64 = @floatFromInt(@max(0, now - self.at));
-        return anchor + @as(Ms, @intFromFloat(elapsed * self.rate));
+        return anchor + self.span(now - self.at);
     }
 
     fn rebase(self: *Clock, now: Ms) void {
@@ -46,6 +57,15 @@ pub const Clock = struct {
         if (playing == self.playing) return;
         self.rebase(now);
         self.playing = playing;
+        if (playing) {
+            if (self.paused) |since| self.idle += self.span(now - since);
+            self.paused = null;
+        } else self.paused = now;
+    }
+
+    /// What `elapsed` of the clock on the wall is in playback time.
+    fn span(self: Clock, elapsed: Ms) Ms {
+        return @intFromFloat(@as(f64, @floatFromInt(@max(0, elapsed))) * self.rate);
     }
 
     /// MPRIS forbids a rate of zero, so it is ignored like any nonsense.
@@ -56,10 +76,12 @@ pub const Clock = struct {
     }
 
     /// Takes a polled or announced position.
-    pub fn sample(self: *Clock, report: Ms, now: Ms) void {
-        const estimate = self.running(now) orelse return self.seek(report, now);
-        const previous = self.reported;
-        self.reported = report;
+    pub fn sample(self: *Clock, raw: Ms, now: Ms) void {
+        const estimate = self.running(now) orelse return self.seek(raw, now);
+        self.discount(raw, estimate);
+        const report = raw - self.ahead;
+        const previous = self.reported - self.ahead;
+        self.reported = raw;
         if (self.playing) {
             // Coarse players repeat a value while audio runs on.
             if (report == previous) return;
@@ -71,11 +93,26 @@ pub const Clock = struct {
         self.dropStaleOffset(report);
     }
 
+    /// Finds out whether `raw` counts the pauses since the last report that moved.
+    fn discount(self: *Clock, raw: Ms, estimate: Ms) void {
+        // A repeated report tells nothing new.
+        if (raw == self.reported) return;
+        // Set right without a word.
+        if (@abs(raw - estimate) < @abs(raw - self.ahead - estimate)) self.ahead = 0;
+        if (self.idle == 0) return;
+        const jump = raw - self.ahead - estimate;
+        if (self.counts_pauses and jump > 0 and @abs(jump - self.idle) <= pause_tolerance) self.ahead += jump;
+        self.idle = 0;
+    }
+
     /// Takes a position the player states it jumped to.
     pub fn seek(self: *Clock, report: Ms, now: Ms) void {
         self.anchor = report;
         self.reported = report;
         self.at = now;
+        self.ahead = 0;
+        self.idle = 0;
+        if (self.paused != null) self.paused = now;
         self.dropStaleOffset(report);
     }
 
@@ -170,6 +207,78 @@ test "a session-long position is counted from where the song starts" {
     try std.testing.expectEqual(0, clock.position(3000));
     clock.sample(204_000, 4000);
     try std.testing.expectEqual(1000, clock.position(4000));
+}
+
+/// Pauses at `now` for `length`, `reported` being what the player tells meanwhile.
+fn pause(clock: *Clock, now: Ms, length: Ms, reported: Ms) void {
+    clock.setPlaying(false, now);
+    clock.sample(reported, now);
+    clock.setPlaying(true, now + length);
+    // Chrome repeats the paused position once before it jumps.
+    clock.sample(reported, now + length + 50);
+}
+
+test "a pause that the player counts as playback moves nothing, however often" {
+    // Chrome with YouTube Music, recorded on 2026-12-25; the song was at 0.4 s of these.
+    var clock = playingAt(83_899);
+    clock.counts_pauses = true;
+    pause(&clock, 100, 483, 83_999);
+    clock.sample(84_796, 886);
+    try std.testing.expectApproxEqAbs(84_302, @as(f64, @floatFromInt(clock.position(886).?)), 60);
+    pause(&clock, 1476, 457, 85_299);
+    clock.sample(86_146, 2249);
+    // 1.0 s and 0.59 s of it were played: 84.9 s and not 86.1 s.
+    try std.testing.expectApproxEqAbs(85_108, @as(f64, @floatFromInt(clock.position(2249).?)), 120);
+    // The page tells the true position: no jump, and nothing is taken off any more.
+    clock.seek(85_208, 2349);
+    clock.sample(86_300, 3449);
+    try std.testing.expectApproxEqAbs(86_300, @as(f64, @floatFromInt(clock.position(3449).?)), 20);
+}
+
+test "a pause is taken off also when the next one comes before a report, and after a long one" {
+    var clock = playingAt(10_000);
+    clock.counts_pauses = true;
+    clock.setPlaying(false, 1000);
+    clock.setPlaying(true, 1400);
+    pause(&clock, 1600, 30_000, 11_600);
+    try std.testing.expectEqual(11_250, clock.position(31_650));
+    clock.sample(42_000, 32_000);
+    try std.testing.expectEqual(11_600, clock.position(32_000));
+    // Set right without a signal.
+    clock.sample(12_600, 33_000);
+    try std.testing.expectEqual(12_600, clock.position(33_000));
+}
+
+test "a repeated report after a second pause keeps what the first one added" {
+    var clock = playingAt(10_000);
+    clock.counts_pauses = true;
+    pause(&clock, 0, 400, 10_000);
+    clock.sample(10_900, 900);
+    try std.testing.expectEqual(10_500, clock.position(900));
+    clock.setPlaying(false, 1000);
+    clock.setPlaying(true, 6000);
+    clock.sample(10_900, 6250);
+    clock.sample(16_750, 6750);
+    try std.testing.expectEqual(11_350, clock.position(6750));
+}
+
+test "a player that is no browser may jump by the length of a pause" {
+    var clock = playingAt(20_000);
+    pause(&clock, 0, 5000, 20_000);
+    clock.sample(25_500, 5500);
+    try std.testing.expectEqual(25_500, clock.position(5500));
+}
+
+test "a jump after a pause that is not its length is followed" {
+    var clock = playingAt(10_000);
+    clock.counts_pauses = true;
+    pause(&clock, 1000, 5000, 11_000);
+    clock.sample(31_000, 7000);
+    try std.testing.expectEqual(31_000, clock.position(7000));
+    // A player that counts right goes on as before.
+    pause(&clock, 7000, 5000, 31_000);
+    clock.sample(32_010, 13_000);
+    try std.testing.expectEqual(32_010, clock.position(13_000));
 }
 
 test "a stale position at a track change is dropped once the player rewinds" {

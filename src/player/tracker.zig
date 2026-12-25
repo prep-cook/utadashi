@@ -19,6 +19,8 @@ pub const Snapshot = struct {
     id: []const u8 = "",
     /// `mpris:artUrl`, empty when not told.
     cover: []const u8 = "",
+    /// The process of the browser a bridge speaks for, 0 when not told.
+    process: u32 = 0,
 };
 
 /// What a player announces that is acted on before the read that follows.
@@ -73,7 +75,10 @@ pub const Player = struct {
     /// The clock as it was before a jump told while the song was being read.
     before_jump: ?Clock = null,
     lengths: Lengths = .{},
-    /// A browser whose clock counts for the followed bridge: see `pair.zig`.
+    process: u32 = 0,
+    /// The hash of the title that a browser gave its page while paused, see `pair.zig`.
+    page: u64 = 0,
+    /// A browser that plays what the followed bridge names: see `pair.zig`.
     paired: bool = false,
     /// The names in `track` are those of a bridge that has left.
     adopted: bool = false,
@@ -149,17 +154,26 @@ pub const Tracker = struct {
 
     /// The player whose clock and rate are those of the followed track.
     pub fn timing(self: *Tracker) ?*Player {
+        const named = self.followed() orelse return null;
+        const browser = self.partner() orelse return named;
+        return if (pairing.countsRight(named.*, browser.*)) named else browser;
+    }
+
+    fn partner(self: *Tracker) ?*Player {
         for (self.players.items) |*player| {
             if (player.paired) return player;
         }
-        return self.followed();
+        return null;
     }
 
     pub fn add(self: *Tracker, name: []const u8) !*Player {
         if (self.find(name)) |player| return player;
         try self.players.ensureUnusedCapacity(self.gpa, 1);
         try self.candidates.ensureTotalCapacity(self.gpa, self.players.items.len + 1);
-        self.players.appendAssumeCapacity(.{ .name = try self.gpa.dupe(u8, name) });
+        self.players.appendAssumeCapacity(.{
+            .name = try self.gpa.dupe(u8, name),
+            .clock = .{ .counts_pauses = selection.isBrowser(name) },
+        });
         return &self.players.items[self.players.items.len - 1];
     }
 
@@ -167,8 +181,7 @@ pub const Tracker = struct {
         const player = self.find(name) orelse return;
         // The browser goes on with the song under the names it was looked up by.
         if (player == self.followed()) {
-            const heir = self.timing().?;
-            if (heir != player) try self.adopt(heir, player.believed());
+            if (self.partner()) |heir| try self.adopt(heir, player.believed());
         }
         const index = player - self.players.items.ptr;
         self.release(player.*);
@@ -196,12 +209,15 @@ pub const Tracker = struct {
 
     pub fn apply(self: *Tracker, player: *Player, told: Snapshot, now: Ms) !void {
         var snapshot = told;
-        if (player.adopted and told.track.title.len > 0) {
-            if (pairing.sameSong(player.track, told.track)) {
+        if (pairing.namesPage(player, told)) {
+            snapshot.track = player.track;
+        } else if (player.adopted and told.track.title.len > 0) {
+            if (pairing.sameSong(player.track, told.track) or pairing.sameLength(player.track, told.track)) {
                 snapshot.track = player.track;
                 snapshot.track.duration = told.track.duration;
             } else player.adopted = false;
         }
+        player.process = snapshot.process;
         const playing = snapshot.status == .playing;
         // Players clear the title for a moment between songs; the old one stays until the next.
         const new = snapshot.track;
@@ -213,7 +229,7 @@ pub const Tracker = struct {
             player.clock = clock;
         };
         if (titled) player.before_jump = null;
-        if (another and player.track.title.len == 0) player.clock = .{ .playing = playing, .rate = player.clock.rate };
+        if (another and player.track.title.len == 0) player.clock = .{ .playing = playing, .rate = player.clock.rate, .counts_pauses = player.clock.counts_pauses };
         if (titled) {
             const id = try self.gpa.dupe(u8, snapshot.id);
             self.gpa.free(player.id);
@@ -252,9 +268,12 @@ pub const Tracker = struct {
     /// should the browser leave.
     fn compare(self: *Tracker, now: Ms) void {
         const followed_player = self.followed() orelse return;
-        const browser = self.timing().?;
-        if (browser == followed_player) return;
+        const browser = self.partner() orelse return;
         if (browser.track.duration) |length| followed_player.true_length = length;
+        if (self.timing() == followed_player) {
+            followed_player.clock.offset = 0;
+            return;
+        }
         followed_player.clock.alignTo(browser.clock.position(now).?, now);
     }
 

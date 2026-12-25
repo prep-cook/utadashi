@@ -4,11 +4,17 @@
 //! and length add up over every song one media element has played (KDE bug 489358).
 //! The browser's own service is right about both, and often names only the page.
 //!
-//! The rule: the browser's title is the bridge's, or begins with it and then " - ", " | "
+//! The rule by process: the bridge tells the process of its browser, which stands in the
+//! name of Chrome's service too. If both also tell the same length, it is the same song,
+//! whatever the titles: Chrome names the page while it is paused, and a page may write the
+//! title in the other Chinese script. The bridge has added nothing up then, so it counts
+//! itself: Chrome's position runs on through pauses (see `Clock.ahead`).
+//!
+//! The rule by title: the browser's title is the bridge's, or begins with it and then " - ", " | "
 //! or "_", and the artists do not differ. A page's count of news, "(10) ", may stand before
 //! it. Limits: a page title that puts anything else before the song's name, or another
-//! separator after it, is not recognised, and the bridge then counts alone; lengths and positions are no evidence, as the bridge's are the
-//! doubtful ones; of two that match, the status must tell them apart.
+//! separator after it, is not recognised, and the bridge then counts alone; lengths that
+//! differ and positions are no evidence, as the bridge's are the doubtful ones; of two that match, the status must tell them apart.
 
 const std = @import("std");
 const types = @import("types");
@@ -22,6 +28,41 @@ const Track = types.Track;
 pub fn sameSong(named: Track, browser: Track) bool {
     if (!continues(browser.title, named.title) and !continues(withoutCount(browser.title), named.title)) return false;
     return named.artist.len == 0 or browser.artist.len == 0 or std.mem.eql(u8, named.artist, browser.artist);
+}
+
+/// How far the lengths told for one song by the bridge and the browser may be apart.
+const length_tolerance: Ms = 1000;
+
+/// Whether the service `browser` is of the process that the bridge speaks for.
+fn sameProcess(bridge: tracking.Player, browser: tracking.Player) bool {
+    const at = std.mem.findScalarLast(u8, browser.name, '.') orelse return false;
+    const told = std.mem.cutPrefix(u8, browser.name[at + 1 ..], "instance") orelse return false;
+    return bridge.process != 0 and bridge.process == std.fmt.parseInt(u32, told, 10) catch 0;
+}
+
+/// Whether the bridge's own position is right: it has the length that its browser tells.
+pub fn countsRight(bridge: tracking.Player, browser: tracking.Player) bool {
+    const named = bridge.track.duration orelse return false;
+    const told = browser.track.duration orelse return false;
+    return sameProcess(bridge, browser) and @abs(named - told) <= length_tolerance;
+}
+
+/// Whether both tell the same length, which songs do not share to the millisecond, and no
+/// artists that differ.
+pub fn sameLength(a: Track, b: Track) bool {
+    if (a.artist.len > 0 and b.artist.len > 0 and !std.mem.eql(u8, a.artist, b.artist)) return false;
+    return a.duration != null and a.duration == b.duration;
+}
+
+/// Whether `told` names the page instead of the song: Chrome does while it is paused, and
+/// for a moment after. A page has no artist, and the length to the millisecond tells that
+/// the song is the same.
+pub fn namesPage(player: *tracking.Player, told: tracking.Snapshot) bool {
+    if (!selection.isBrowser(player.name) or told.track.title.len == 0 or told.track.artist.len > 0) return false;
+    if (player.track.title.len == 0 or !sameLength(player.track, told.track) or sameSong(player.track, told.track)) return false;
+    const title = std.hash.Wyhash.hash(0, told.track.title);
+    if (told.status == .paused) player.page = title;
+    return player.page == title;
 }
 
 /// Whether `page` is `title`, alone or before a separator and the name of the site.
@@ -41,8 +82,8 @@ fn withoutCount(page: []const u8) []const u8 {
     return std.mem.cutPrefix(u8, rest[digits..], ") ") orelse page;
 }
 
-/// The index in `players` of the one that counts for `followed`, null when `followed`
-/// counts for itself. The one already paired stays through a moment in which only one
+/// The index in `players` of the browser that plays what `followed` names, null when there
+/// is none. The one already paired stays through a moment in which only one
 /// of the two has announced a pause.
 pub fn choose(followed: *const tracking.Player, players: []const tracking.Player) ?usize {
     if (!selection.isBridge(followed.name)) return null;
@@ -51,7 +92,8 @@ pub fn choose(followed: *const tracking.Player, players: []const tracking.Player
     var agree: usize = 0;
     for (players, 0..) |player, i| {
         if (!selection.isBrowser(player.name) or player.status == .stopped or player.clock.anchor == null) continue;
-        if (!sameSong(followed.track, player.track)) continue;
+        if (!sameSong(followed.track, player.track) and !countsRight(followed.*, player)) continue;
+        if (sameProcess(followed.*, player)) return i;
         if (player.paired) kept = i;
         if (player.status == followed.status) {
             agreeing = i;
@@ -79,12 +121,14 @@ const Bench = struct {
         length: ?Ms = null,
         status: selection.Status = .playing,
         url: []const u8 = "",
+        process: u32 = 0,
     };
 
     fn tell(self: *Bench, name: []const u8, told: Told, now: Ms) !void {
         try self.tracker.apply(try self.tracker.add(name), .{
             .status = told.status,
             .position = told.position,
+            .process = told.process,
             .track = .{ .title = told.title, .artist = told.artist, .duration = told.length, .url = told.url },
         }, now);
     }
@@ -188,6 +232,119 @@ test "a pause announced by one of the two first leaves the bridge followed" {
     try std.testing.expectEqualStrings(chrome, bench.tracker.timing().?.name);
     bench.tracker.announce(bench.tracker.find(chrome).?, .{ .status = .paused }, 500);
     try bench.expect("a", 1500, null, 9000);
+}
+
+test "a pause in Chrome neither changes the song nor moves the position" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    // YouTube Music as recorded on 2026-12-25, with the title in either script.
+    const named: Bench.Told = .{ .title = "太原有没有森林", .artist = "柳爽", .length = 417_000, .process = 1 };
+    const page = "太原有沒有森林 | YouTube Music";
+    var bridge = named;
+    bridge.position = 81_544;
+    try bench.tell(chrome, .{ .title = page, .position = 83_899, .length = 416_950 }, 0);
+    try bench.tell(plasma, bridge, 0);
+    var now: Ms = 0;
+    for (0..7) |round| {
+        const place = bridge.position + 100;
+        const wrong: Ms = @intCast(round * 483);
+        // Chrome pauses and goes on 0.2 s before the bridge, and names the page meanwhile.
+        bench.tracker.announce(bench.tracker.find(chrome).?, .{ .status = .paused }, now + 100);
+        try bench.tell(chrome, .{ .title = "聆聽喜愛的歌曲和專輯 | YouTube Music", .position = place + wrong, .length = 416_950, .status = .paused }, now + 110);
+        try bench.expect(named.title, place + 10, 416_950, now + 110);
+        bridge.position = place;
+        bridge.status = .paused;
+        try bench.tell(plasma, bridge, now + 300);
+        try bench.expect(named.title, place, 416_950, now + 500);
+        bench.tracker.announce(bench.tracker.find(chrome).?, .{ .status = .playing }, now + 583);
+        try bench.expect(named.title, place, 416_950, now + 600);
+        bridge.status = .playing;
+        try bench.tell(plasma, bridge, now + 783);
+        try bench.tell(chrome, .{ .title = page, .position = place + wrong + 683, .length = 416_950 }, now + 783);
+        try bench.expect(named.title, place + 500, 416_950, now + 1283);
+        bridge.position = place + 500;
+        now += 1283;
+    }
+}
+
+test "Chrome alone that names the page while paused starts no other song" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    // Started while paused: the song's title is taken once it plays.
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 1000, .length = 180_000, .status = .paused }, 0);
+    try bench.tell(chrome, .{ .title = "a | YouTube Music", .position = 1000, .length = 180_000 }, 100);
+    try bench.expect("a | YouTube Music", 1000, 180_000, 100);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 2000, .length = 180_000, .status = .paused }, 1100);
+    try bench.expect("a | YouTube Music", 2000, 180_000, 5000);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 2000, .length = 180_000 }, 6100);
+    try bench.tell(chrome, .{ .title = "a | YouTube Music", .position = 7400, .length = 180_000 }, 6500);
+    try bench.expect("a | YouTube Music", 2400, 180_000, 6500);
+    // Another song chosen while paused has another length.
+    try bench.tell(chrome, .{ .title = "b | YouTube Music", .position = 0, .length = 200_000, .status = .paused }, 7000);
+    try bench.expect("b | YouTube Music", 0, 200_000, 7000);
+}
+
+test "the bridge may leave while Chrome names the page" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    try bench.tell(plasma, .{ .title = "a", .artist = "x", .position = 50_000, .length = 180_000, .process = 1 }, 0);
+    try bench.tell(chrome, .{ .title = "a | YouTube Music", .position = 50_000, .length = 180_000 }, 0);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 50_000, .length = 180_000, .status = .paused }, 0);
+    try bench.tracker.remove(plasma);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 50_000, .length = 180_000 }, 5000);
+    try bench.expect("a", 50_000, 180_000, 5000);
+    try bench.tell(chrome, .{ .title = "a | YouTube Music", .position = 55_400, .length = 180_000 }, 5400);
+    try bench.expect("a", 50_400, 180_000, 5400);
+}
+
+test "a song of the same length chosen while paused is another one, by its artist" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    try bench.tell(chrome, .{ .title = "a", .artist = "x", .position = 9000, .length = 180_000 }, 0);
+    try bench.tell(chrome, .{ .title = "b", .artist = "y", .position = 0, .length = 180_000, .status = .paused }, 1000);
+    try bench.expect("b", 0, 180_000, 1000);
+}
+
+test "a title in the other script keeps the song after the bridge has left" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    const page = "太原有沒有森林 | YouTube Music";
+    try bench.tell(plasma, .{ .title = "太原有没有森林", .artist = "柳爽", .position = 50_000, .length = 417_000, .process = 1 }, 0);
+    try bench.tell(chrome, .{ .title = page, .position = 50_000, .length = 416_950 }, 0);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 50_000, .length = 416_950, .status = .paused }, 0);
+    try bench.tracker.remove(plasma);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 50_000, .length = 416_950 }, 5000);
+    try bench.tell(chrome, .{ .title = page, .position = 55_400, .length = 416_950 }, 5400);
+    try bench.expect("太原有没有森林", 50_400, 416_950, 5400);
+}
+
+test "of two browsers with the song the one of the bridge's process counts" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    const second = selection.prefix ++ "chromium.instance2";
+    try bench.tell(plasma, .{ .title = "a", .position = 20_000, .length = 380_000, .process = 1 }, 0);
+    try bench.tell(second, .{ .title = "a", .position = 90_000, .length = 180_000 }, 0);
+    try bench.tell(chrome, .{ .title = "a", .position = 21_000, .length = 180_000 }, 0);
+    try bench.expect("a", 21_000, 180_000, 0);
+}
+
+test "in a playlist the bridge adds up, a pause under the page's title keeps the browser counting" {
+    var bench: Bench = .{};
+    defer bench.deinit();
+    try bench.tell(plasma, .{ .title = "b", .position = 250_000, .length = 380_000, .process = 1 }, 0);
+    try bench.tell(chrome, .{ .title = "b | YouTube Music", .position = 50_000, .length = 180_000 }, 0);
+    try bench.expect("b", 50_000, 180_000, 0);
+    try bench.tell(chrome, .{ .title = "YouTube Music", .position = 51_000, .length = 180_000, .status = .paused }, 1000);
+    try bench.expect("b", 51_000, 180_000, 2000);
+    bench.tracker.announce(bench.tracker.find(plasma).?, .{ .status = .paused }, 1200);
+    bench.tracker.announce(bench.tracker.find(chrome).?, .{ .status = .playing }, 6000);
+    try bench.expect("b", 51_000, 180_000, 6000);
+    // Its own title is back, and the pause of five seconds counted as playback.
+    try bench.tell(chrome, .{ .title = "b | YouTube Music", .position = 56_400, .length = 180_000 }, 6400);
+    try bench.expect("b", 51_400, 180_000, 6400);
+    // Another tab of another length is another song.
+    try bench.tell(chrome, .{ .title = "news", .position = 100, .length = 90_000 }, 7000);
+    try std.testing.expectEqualStrings(chrome, bench.tracker.followed().?.name);
 }
 
 test "a browser on another song is not mixed in" {
