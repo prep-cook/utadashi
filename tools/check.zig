@@ -163,7 +163,7 @@ const Checker = struct {
         if (std.mem.eql(u8, target, "std") or std.mem.eql(u8, target, "builtin")) return true;
         const name = moduleName(self.path);
         const is_file = std.mem.endsWith(u8, target, ".zig");
-        if (std.mem.eql(u8, name, "main")) return !is_file;
+        if (std.mem.eql(u8, name, "main")) return !is_file or (std.mem.eql(u8, self.path, "main.zig") and std.mem.eql(u8, target, "app.zig"));
         const module = modules.find(name) orelse return false;
         if (is_file) {
             if (module.single_file) return false;
@@ -199,6 +199,8 @@ const Checker = struct {
 };
 
 fn moduleName(path: []const u8) []const u8 {
+    // The one other file of `main`.
+    if (std.mem.eql(u8, path, "app.zig")) return "main";
     const end = std.mem.findScalar(u8, path, '/') orelse return std.mem.cutSuffix(u8, path, ".zig") orelse path;
     return path[0..end];
 }
@@ -228,6 +230,9 @@ test "a file import stays inside its module" {
     try expectFindings("lyrics/match/title.zig", "const a = @import(\"../lrc.zig\");", &.{});
     try expectFindings("lyrics/lrc.zig", "const a = @import(\"../bus/bus.zig\");", &.{"module 'lyrics' may not import '../bus/bus.zig'"});
     try expectFindings("timeline.zig", "const a = @import(\"bus/bus.zig\");", &.{"module 'timeline' may not import 'bus/bus.zig'"});
+    try expectFindings("main.zig", "const a = @import(\"app.zig\");", &.{});
+    try expectFindings("app.zig", "const a = @import(\"bus\");", &.{});
+    try expectFindings("main.zig", "const a = @import(\"bus/bus.zig\");", &.{"module 'main' may not import 'bus/bus.zig'"});
 }
 
 test "paint keeps its sizes in tokens.zig, and its drawings in icons.zig" {
