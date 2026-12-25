@@ -28,7 +28,12 @@ const Track = types.Track;
 /// Whether a browser's service that tells `browser` plays the song `named`.
 pub fn sameSong(named: Track, browser: Track) bool {
     if (!continues(browser.title, named.title) and !continues(withoutCount(browser.title), named.title)) return false;
-    return named.artist.len == 0 or browser.artist.len == 0 or std.mem.eql(u8, named.artist, browser.artist);
+    return !artistsDiffer(named, browser);
+}
+
+/// An artist that one side does not tell differs from none.
+fn artistsDiffer(a: Track, b: Track) bool {
+    return a.artist.len > 0 and b.artist.len > 0 and !std.mem.eql(u8, a.artist, b.artist);
 }
 
 /// How far the lengths told for one song by the bridge and the browser may be apart.
@@ -51,8 +56,7 @@ pub fn countsRight(bridge: tracking.Player, browser: tracking.Player) bool {
 /// Whether both tell the same length, which songs do not share to the millisecond, and no
 /// artists that differ.
 pub fn sameLength(a: Track, b: Track) bool {
-    if (a.artist.len > 0 and b.artist.len > 0 and !std.mem.eql(u8, a.artist, b.artist)) return false;
-    return a.duration != null and a.duration == b.duration;
+    return !artistsDiffer(a, b) and a.duration != null and a.duration == b.duration;
 }
 
 /// Whether `told` names the page instead of the song: Chrome does while it is paused, and
