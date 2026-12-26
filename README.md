@@ -6,7 +6,7 @@
 
 <p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a></p>
 
-<p align="center">Test version 0.1.0-beta.4, tried on KDE Plasma with an x86_64 computer only. Report problems under <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>.</p>
+<p align="center">Test version 0.1.0-beta.5, tried on KDE Plasma with an x86_64 computer only. Report problems under <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>.</p>
 
 ![The lyric panel on a desktop: a long Japanese line scrolls and lights up with the singing, quick words in a rush and held ones slowly, over an English translation](docs/screenshots/en/panel.webp)
 

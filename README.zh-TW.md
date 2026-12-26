@@ -6,7 +6,7 @@
 
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <b>繁體中文</b></p>
 
-<p align="center">測試版 0.1.0-beta.4，只在 x86_64 電腦的 KDE Plasma 上試過。問題請回報到 <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>。</p>
+<p align="center">測試版 0.1.0-beta.5，只在 x86_64 電腦的 KDE Plasma 上試過。問題請回報到 <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>。</p>
 
 ![桌面上的歌詞面板：一句較長的英文歌詞邊捲動邊隨歌聲亮起，唱得快的詞很快亮完，拖長音的詞慢慢亮，下面是中文翻譯](docs/screenshots/zh-TW/panel.webp)
 

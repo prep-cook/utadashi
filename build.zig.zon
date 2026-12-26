@@ -1,6 +1,6 @@
 .{
     .name = .utadashi,
-    .version = "0.1.0-beta.4",
+    .version = "0.1.0-beta.5",
     .fingerprint = 0x7ac8c7eb5ea5c4a7,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{},
