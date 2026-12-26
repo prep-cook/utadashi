@@ -8,9 +8,9 @@
 
 <p align="center">Test version 0.1.0-beta.4, tried on KDE Plasma with an x86_64 computer only. Report problems under <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>.</p>
 
-![The lyric panel on a desktop: a Japanese line lights up word by word over its English translation, then the next line follows](docs/screenshots/en/panel.webp)
+![The lyric panel on a desktop: a long Japanese line scrolls and lights up with the singing, quick words in a rush and held ones slowly, over an English translation](docs/screenshots/en/panel.webp)
 
-Lines light up word by word where the lyrics have word timing, and line by line otherwise; a translation shows underneath. Any player with an MPRIS interface works.
+Where the lyrics have word timing, the words light up as fast or as slowly as they are sung; other lyrics show line by line. Lines wider than the panel scroll. A translation shows underneath. Any player with an MPRIS interface works.
 
 utadashi is written in Zig, and its windows are made with [nanoui](https://github.com/justrach/nanoui).
 

@@ -8,9 +8,9 @@
 
 <p align="center">测试版 0.1.0-beta.4，只在 x86_64 电脑的 KDE Plasma 上试过。问题请反馈到 <a href="https://github.com/prep-cook/utadashi/issues">Issues</a>。</p>
 
-![桌面上的歌词面板：一句日语歌词逐字点亮，下面是中文翻译，唱完换到下一句](docs/screenshots/zh-CN/panel.webp)
+![桌面上的歌词面板：一句较长的英文歌词边滚动边随歌声点亮，唱得快的词很快亮完，拖长音的词慢慢亮，下面是中文翻译](docs/screenshots/zh-CN/panel.webp)
 
-歌词有逐字时间时逐字点亮，否则逐行显示；有翻译时显示在下面。任何提供 MPRIS 接口的播放器都能用。
+歌词有逐字时间时，按歌声的快慢逐字点亮，否则逐行显示。歌词比面板宽时会滚动，有翻译时显示在下面。任何提供 MPRIS 接口的播放器都能用。
 
 utadashi 使用 Zig 编写，窗口界面使用 [nanoui](https://github.com/justrach/nanoui)。
 
