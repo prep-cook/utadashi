@@ -32,6 +32,42 @@ pub const Paths = struct {
     }
 };
 
+/// Whether `program` is what its name in a shell runs: an installed copy, not one in a
+/// build directory.
+pub fn installed(gpa: std.mem.Allocator, io: std.Io, program: []const u8, search_path: []const u8) !bool {
+    var directories = std.mem.tokenizeScalar(u8, search_path, ':');
+    while (directories.next()) |directory| {
+        if (!std.fs.path.isAbsolute(directory)) continue;
+        const candidate = try std.fs.path.join(gpa, &.{ directory, std.fs.path.basename(program) });
+        defer gpa.free(candidate);
+        var buffer: [std.Io.Dir.max_path_bytes]u8 = undefined;
+        // The path of a running program has its links followed.
+        const length = std.Io.Dir.cwd().realPathFile(io, candidate, &buffer) catch continue;
+        return std.mem.eql(u8, buffer[0..length], program);
+    }
+    return false;
+}
+
+test "a program is installed when it is the first of its name on the search path" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buffer: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const base = buffer[0..try tmp.dir.realPath(io, &buffer)];
+    for ([_][]const u8{ "one", "two", "empty" }) |name| try tmp.dir.createDirPath(io, name);
+    for ([_][]const u8{ "one/p", "two/p" }) |name| try tmp.dir.writeFile(io, .{ .sub_path = name, .data = "" });
+    try tmp.dir.symLink(io, "two", "linked", .{});
+    const search_path = try std.fmt.allocPrint(gpa, "relative:{0s}/empty:{0s}/linked:{0s}/one", .{base});
+    defer gpa.free(search_path);
+    for ([_][]const u8{ "two", "one", "empty" }, [_]bool{ true, false, false }) |name, expected| {
+        const program = try std.fs.path.join(gpa, &.{ base, name, "p" });
+        defer gpa.free(program);
+        try std.testing.expectEqual(expected, try installed(gpa, io, program, search_path));
+    }
+    try std.testing.expect(!try installed(gpa, io, "/nowhere/p", ""));
+}
+
 test "the paths follow the XDG variables" {
     var environment: std.process.Environ.Map = .init(std.testing.allocator);
     defer environment.deinit();

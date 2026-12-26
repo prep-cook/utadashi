@@ -138,6 +138,26 @@ test "autostart and the blur strength are changed and read back" {
     try testing.expectEqual(2, (try await(worker)).system.blur);
 }
 
+test "an installed program takes over the autostart of another copy, a copy leaves it" {
+    var rig: Rig = undefined;
+    try rig.init();
+    defer rig.deinit();
+    const old = "/old/utadashi";
+    const new = "/usr/bin/utadashi";
+    // The first turns it on, the others only start.
+    for ([_][]const u8{ old, new, new }, [_]bool{ false, false, true }, [_][]const u8{ old, old, new }, 0..) |program, adopt, runs, i| {
+        const worker = try Worker.start(gpa, io, rig.database, lyrics.lrc.parse, .{ .config_home = rig.directory, .program = program, .adopt_autostart = adopt });
+        defer worker.stop();
+        if (i == 0) {
+            worker.setAutostart(true);
+            try testing.expectEqual(true, (try await(worker)).autostart);
+        }
+        const content = try rig.tmp.dir.readFileAlloc(io, "autostart/io.github.prep_cook.utadashi.desktop", gpa, .unlimited);
+        defer gpa.free(content);
+        try testing.expect(std.mem.find(u8, content, runs) != null);
+    }
+}
+
 test "a change of autostart starts no KWin tool" {
     var rig: Rig = undefined;
     try rig.init();

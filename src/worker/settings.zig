@@ -31,6 +31,10 @@ pub const Files = struct {
         gpa.free(self.program);
     }
 
+    pub fn adoptAutostart(self: *const Files, gpa: std.mem.Allocator, io: std.Io) void {
+        storage.autostart.adopt(gpa, io, self.autostart, self.program) catch |err| std.log.warn("autostart not updated: {t}", .{err});
+    }
+
     pub fn autostartOn(self: *const Files, io: std.Io) ?bool {
         return storage.autostart.enabled(io, self.autostart) catch |err| {
             std.log.warn("autostart not read: {t}", .{err});

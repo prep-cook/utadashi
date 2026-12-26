@@ -68,6 +68,7 @@ fn run(init: std.process.Init, language: text.Language) !u8 {
         .locale = locale orelse "",
         .config_home = paths.config_home,
         .program = paths.program,
+        .adopt_autostart = try startup.installed(gpa, init.io, paths.program, environment.get("PATH") orelse ""),
     });
     var spoken = language;
     // What the settings file did not take last is said on the way out.

@@ -67,6 +67,8 @@ pub const Options = struct {
     config_home: []const u8 = "",
     /// What autostart runs.
     program: []const u8 = "",
+    /// Has an autostart that runs another copy run `program`.
+    adopt_autostart: bool = false,
     kwin: storage.kwin.Tools = .{},
 };
 
@@ -175,6 +177,7 @@ pub const Worker = struct {
         errdefer outbox.deinit(gpa);
         var files: settings_files.Files = try .init(gpa, options.config_home, options.program, options.kwin);
         errdefer files.deinit(gpa);
+        if (options.adopt_autostart) files.adoptAutostart(gpa, io);
         self.* = .{
             .gpa = gpa,
             .io = io,
