@@ -25,7 +25,8 @@ pub const ConfigFile = struct {
     /// because it was not read.
     there: enum { good, damaged, unread } = .good,
 
-    /// The defaults when there is no file. An error means the whole file was not taken.
+    /// The defaults when there is no file, and in place of each setting that cannot be used,
+    /// such as one of a later version. An error means the whole file was not taken.
     pub fn load(self: *ConfigFile, gpa: std.mem.Allocator, io: std.Io, read: Read) !Settings {
         const found = read(gpa, io, self.path) catch |err| {
             // A file over the limit was read as far as it takes to know that.
@@ -34,26 +35,48 @@ pub const ConfigFile = struct {
         };
         const bytes = found orelse return .{};
         defer gpa.free(bytes);
-        return parse(gpa, bytes) catch |err| {
+        var settings: Settings = .{};
+        const whole = take(gpa, bytes, &settings) catch |err| {
             self.there = if (err == error.OutOfMemory) .unread else .damaged;
             return err;
         };
+        self.there = if (whole) .good else .damaged;
+        return settings;
     }
 
-    fn parse(gpa: std.mem.Allocator, bytes: []const u8) !Settings {
+    /// Whether every setting in the file was taken.
+    fn take(gpa: std.mem.Allocator, bytes: []const u8, settings: *Settings) !bool {
         const parsed = try std.json.parseFromSlice(std.json.Value, gpa, bytes, .{});
         defer parsed.deinit();
-        const arena = parsed.arena.allocator();
-        var fields = parsed.value;
-        // Read apart from the rest: the file may be older than one of the sources.
-        const listed = if (fields == .object) fields.object.get("sources") else null;
-        if (listed != null) _ = fields.object.orderedRemove("sources");
-        var settings = try std.json.parseFromValueLeaky(Settings, arena, fields, .{});
-        if (listed) |value| {
-            settings.sources = try preferences.completeSources(try std.json.parseFromValueLeaky([]const preferences.Source, arena, value, .{}));
+        if (parsed.value != .object) return error.UnexpectedToken;
+        var whole = true;
+        var fields = parsed.value.object.iterator();
+        while (fields.next()) |field| {
+            takeOne(parsed.arena.allocator(), field.key_ptr.*, field.value_ptr.*, settings) catch |err| {
+                if (err == error.OutOfMemory) return err;
+                std.log.warn("setting {s} not taken: {t}", .{ field.key_ptr.*, err });
+                whole = false;
+            };
         }
-        if (!settings.valid()) return error.OutOfRange;
-        return settings;
+        return whole;
+    }
+
+    fn takeOne(arena: std.mem.Allocator, name: []const u8, value: std.json.Value, settings: *Settings) !void {
+        var changed = settings.*;
+        inline for (comptime std.meta.fieldNames(Settings)) |field| {
+            if (std.mem.eql(u8, name, field)) {
+                const Value = @FieldType(Settings, field);
+                @field(changed, field) = if (Value == preferences.Sources)
+                    // The file may be older than one of the sources.
+                    try preferences.completeSources(try std.json.parseFromValueLeaky([]const preferences.Source, arena, value, .{}))
+                else
+                    try std.json.parseFromValueLeaky(Value, arena, value, .{});
+                if (!changed.valid()) return error.OutOfRange;
+                settings.* = changed;
+                return;
+            }
+        }
+        return error.UnknownField;
     }
 
     /// Replaces the file atomically, creating its directory when needed.
@@ -174,8 +197,13 @@ test "the overall shift is 0 in a file without it, and taken only within its ran
     try testing.expectEqual(-5000, (try file.load(test_gpa, test_io, readAll)).overall_shift);
     for ([_][]const u8{ "{\"overall_shift\": 5001}", "{\"overall_shift\": -5001}" }) |content| {
         try directory.write(content);
-        try testing.expectError(error.OutOfRange, file.load(test_gpa, test_io, readAll));
+        try testing.expectEqual(0, (try file.load(test_gpa, test_io, readAll)).overall_shift);
+        try testing.expectEqual(.damaged, file.there);
     }
+    // A good file in its place is not kept as a damaged one.
+    try directory.write("{}");
+    _ = try file.load(test_gpa, test_io, readAll);
+    try testing.expectEqual(.good, file.there);
 }
 
 test "a file older than QQ Music gets it switched on, and keeps everything else" {
@@ -223,22 +251,8 @@ test "no file gives the defaults and nothing to keep" {
     try testing.expectEqual(.good, file.there);
 }
 
-test "a broken or out of range file is not taken, and is kept when a new one is written" {
-    for ([_][]const u8{
-        "{\"size\": 40",
-        "{\"size\": 200, \"accent\": 5}",
-        "{\"opacity\": 2}",
-        "{\"radius\": 1.5}",
-        "{\"width\": 0.95}",
-        "{\"width\": 0.05}",
-        "{\"colour\": 1}",
-        "{\"font\": \"\"}",
-        "{\"accent\": 16777216}",
-        "{\"sources\": [{\"provider\":\"netease\"},{\"provider\":\"netease\"},{\"provider\":\"lrclib\"}]}",
-        "{\"sources\": [{\"provider\":\"unheard\"}]}",
-        "{\"sources\": {}}",
-        "[]",
-    }) |content| {
+test "a broken file is not taken, and is kept when a new one is written" {
+    for ([_][]const u8{ "{\"size\": 40", "[]", "{\"size\": 40, \"size\": 50}" }) |content| {
         var directory: Directory = try .init();
         defer directory.deinit();
         try directory.write(content);
@@ -246,13 +260,44 @@ test "a broken or out of range file is not taken, and is kept when a new one is 
         if (file.load(test_gpa, test_io, readAll)) |_| return error.TestUnexpectedResult else |_| {}
         // Loading leaves it where it was.
         try directory.expectFile("utadashi/config.json", content);
-        try file.save(test_gpa, test_io, .{ .size = 50 });
-        try directory.expectFile("utadashi/config.json.bad", content);
-        try testing.expectEqual(50, (try file.load(test_gpa, test_io, readAll)).size);
-        // Only the broken one is kept: the next save does not put a good file over it.
-        try file.save(test_gpa, test_io, .{ .size = 51 });
-        try directory.expectFile("utadashi/config.json.bad", content);
+        try expectKept(&directory, &file, content);
     }
+}
+
+test "a setting that cannot be used costs only itself, and the file is kept" {
+    for ([_][]const u8{
+        "\"accent\": 16777216",
+        "\"opacity\": 2",
+        "\"radius\": 1.5",
+        "\"width\": 0.95",
+        "\"width\": 0.05",
+        "\"font\": \"\"",
+        "\"material\": \"unheard\"",
+        "\"sources\": [{\"provider\":\"netease\"},{\"provider\":\"netease\"},{\"provider\":\"lrclib\"}]",
+        "\"sources\": [{\"provider\":\"unheard\"}]",
+        "\"sources\": {}",
+        // As a later version may write it.
+        "\"colour\": 1",
+    }) |unusable| {
+        var directory: Directory = try .init();
+        defer directory.deinit();
+        const content = try std.mem.concat(test_gpa, u8, &.{ "{\"size\": 48, ", unusable, ", \"language\": \"zh_tw\"}" });
+        defer test_gpa.free(content);
+        try directory.write(content);
+        var file: ConfigFile = .{ .path = directory.path };
+        try testing.expectEqualDeep(Settings{ .size = 48, .language = .zh_tw }, try file.load(test_gpa, test_io, readAll));
+        try directory.expectFile("utadashi/config.json", content);
+        try expectKept(&directory, &file, content);
+    }
+}
+
+fn expectKept(directory: *Directory, file: *ConfigFile, content: []const u8) !void {
+    try file.save(test_gpa, test_io, .{ .size = 50 });
+    try directory.expectFile("utadashi/config.json.bad", content);
+    try testing.expectEqual(50, (try file.load(test_gpa, test_io, readAll)).size);
+    // Only the first is kept: the next save does not put a good file over it.
+    try file.save(test_gpa, test_io, .{ .size = 51 });
+    try directory.expectFile("utadashi/config.json.bad", content);
 }
 
 fn refuseRead(_: std.mem.Allocator, _: std.Io, _: []const u8) anyerror!?[]u8 {
