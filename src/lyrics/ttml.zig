@@ -141,7 +141,14 @@ const Builder = struct {
             else => {
                 // Spaces stay as written. A run with a line break or tab is the file's layout.
                 if (self.text.items.len > 0) {
+                    const before = self.text.items.len;
                     try self.text.appendNTimes(self.scratch, ' ', if (self.wrapped) 1 else self.spaces);
+                    // The singing crosses them with the word they follow, as the other
+                    // formats have it, instead of jumping over them.
+                    if (self.from == null and self.words.items.len > 0) {
+                        const last = &self.words.items[self.words.items.len - 1];
+                        if (last.to == before) last.to = self.text.items.len;
+                    }
                 }
                 self.spaces = 0;
                 self.wrapped = false;
@@ -325,20 +332,20 @@ fn expectLines(input: []const u8, expected: []const types.Line) !void {
     }
 }
 
-test "timed spans are words that index the line's bytes, and the spaces between them stay" {
+test "timed spans are words that index the line's bytes, each with the spaces after it" {
     try expectLines(document("<p begin=\"1\" end=\"4\"><span begin=\"1\" end=\"2\">海</span><span begin=\"2\" end=\"3\">风</span>" ++
         "  <span begin=\"3\" end=\"4\"> a b </span>!</p>"), &.{.{ .start = 1000, .end = 4000, .text = "海风   a b !", .words = &.{
         .{ .start = 1000, .end = 2000, .from = 0, .to = 3 },
-        .{ .start = 2000, .end = 3000, .from = 3, .to = 6 },
-        .{ .start = 3000, .end = 4000, .from = 9, .to = 12 },
+        .{ .start = 2000, .end = 3000, .from = 3, .to = 9 },
+        .{ .start = 3000, .end = 4000, .from = 9, .to = 13 },
     } }});
 }
 
 test "the file's layout becomes one space between words and nothing at the ends" {
     try expectLines(document("<p begin=\"1\" end=\"3\">\n  <span begin=\"1\" end=\"2\">a</span>\n  " ++
         "<span ttm:role=\"x-translation\">x</span>\n\t<span begin=\"2\" end=\"3\">b</span><br/>c\n</p>"), &.{.{ .start = 1000, .end = 3000, .text = "a b c", .translation = "x", .words = &.{
-        .{ .start = 1000, .end = 2000, .from = 0, .to = 1 },
-        .{ .start = 2000, .end = 3000, .from = 2, .to = 3 },
+        .{ .start = 1000, .end = 2000, .from = 0, .to = 2 },
+        .{ .start = 2000, .end = 3000, .from = 2, .to = 4 },
     } }});
 }
 
