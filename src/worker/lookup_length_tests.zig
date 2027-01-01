@@ -73,13 +73,13 @@ test "less than a step apart word times win, and beyond it the nearer line times
     const near = neteaseFound(neteaseSong("1", "270100"));
     bench.replies = &.{ near, netease_line, kugouOf("271400"), kugou_words };
     try bench.expect(playing, .kugou, "酷狗", 4);
-    // Two searches and one text: Kugou's is not asked for.
+    // Kugou's text is asked for, but nothing tells that its line starts with the other's.
     bench.deinit();
     try bench.init();
     var other = playing;
     other.duration = 269_800;
     bench.replies = &.{ near, netease_line, kugouOf("271400"), kugou_words };
-    try bench.expect(other, .netease, "网易一行", 3);
+    try bench.expect(other, .netease, "网易一行", 4);
 }
 
 test "the results of one source are tried from the nearest length on" {

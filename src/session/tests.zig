@@ -293,6 +293,26 @@ test "another song, refused lyrics and an answer that is taken are changes, a st
     try testing.expect(session.sequence + session.answers != seen);
 }
 
+test "word times that follow an answer take over the shift made since, which is to be saved" {
+    var session: Session = .init(testing.allocator);
+    defer session.deinit();
+    try shown(&session);
+    var words = try oneLine("words");
+    words.song = .{ .provider = .kugou, .id = "9" };
+    try testing.expectEqual(null, session.improve(0, try oneLine("old")));
+    try testing.expectEqualStrings("7", session.inUse().?.id);
+    _ = session.adjust(.later, 0).?;
+    const shift = session.adjustment();
+    const shifted = session.improve(1, words).?;
+    try testing.expectEqualStrings("9", shifted.song.id);
+    try testing.expectEqual(shift, shifted.adjustment);
+    try testing.expectEqual(shift, session.adjustment());
+    // Without a shift there is nothing to save.
+    _ = session.adjust(.reset, 0).?;
+    try testing.expectEqual(null, session.improve(1, try oneLine("more")));
+    try testing.expectEqual(0, session.adjustment());
+}
+
 test "a translated song keeps a translation for every line, others have none" {
     var session: Session = .init(testing.allocator);
     defer session.deinit();

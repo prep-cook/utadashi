@@ -138,6 +138,7 @@ pub const Harness = struct {
         if (try self.current.follow(self.playing)) |sequence| try self.lookUp(sequence);
         while (if (self.held) null else self.jobs.next()) |result| switch (result) {
             .lyrics => |answer| _ = self.current.deliver(answer.sequence, answer.found catch .missing),
+            .better => |better| _ = self.current.improve(better.sequence, better.found),
             .system => |system| self.windows.system = system,
             .autostart => |on| self.windows.system.autostart = on,
             .file => |file| {

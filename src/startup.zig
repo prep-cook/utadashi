@@ -117,7 +117,7 @@ pub fn loadSaved(connection: *bus.Bus, jobs: *worker.Worker, signals: std.posix.
                 return .{ .placement = placed orelse .{}, .settings = settings };
             },
             // Nothing else has been asked for yet.
-            .lyrics, .save_failed, .settings_unsaved, .system, .autostart, .blur_written, .file, .decided => unreachable,
+            .lyrics, .better, .save_failed, .settings_unsaved, .system, .autostart, .blur_written, .file, .decided => unreachable,
         };
         var fds: [6]std.posix.pollfd = undefined;
         fds[0] = .{ .fd = jobs.fd(), .events = std.posix.POLL.IN, .revents = 0 };

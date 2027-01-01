@@ -255,6 +255,15 @@ pub const Session = struct {
         return true;
     }
 
+    /// Takes the word times that followed the answer to `sequence`. Their lines start with
+    /// those shown, so a shift made since holds for them too. It is returned to be saved.
+    pub fn improve(self: *Session, sequence: u64, better: types.Lyrics) ?Adjusted {
+        const shift = self.adjustment();
+        if (!self.deliver(sequence, .{ .lyrics = better }) or shift == 0) return null;
+        self.lyrics.found.adjustment = shift;
+        return .{ .song = self.lyrics.found.song orelse return null, .adjustment = shift };
+    }
+
     /// Called after an answer was taken. Where no source could be asked, sets when the
     /// song is looked up again.
     pub fn retryLater(self: *Session, now: Ms) void {

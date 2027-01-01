@@ -39,6 +39,17 @@ fn download(lookup: *Lookup) anyerror!types.Answer {
     return .{ .lyrics = try wholeFile(lookup.gpa, body) };
 }
 
+fn worded(lookup: *Lookup) anyerror!?types.Lyrics {
+    return try wholeFile(lookup.gpa, "words");
+}
+
+/// `worded`, once the test lets it.
+fn wordedLater(lookup: *Lookup) anyerror!?types.Lyrics {
+    entered.set(io);
+    release.waitUncancelable(io);
+    return if (lookup.cancelled.now()) error.Cancelled else worded(lookup);
+}
+
 fn gated(allocator: std.mem.Allocator, bytes: []const u8) anyerror!types.Lyrics {
     entered.set(io);
     release.waitUncancelable(io);
@@ -420,6 +431,48 @@ test "a shift and a refusal apply from the next lookup, and are written before s
     var result = try await(again);
     defer result.deinit(gpa);
     try testing.expectEqual(.missing, try result.lyrics.found);
+}
+
+test "what the second look finds follows under the number of its lookup" {
+    var directory: Directory = try .init();
+    defer directory.tmp.cleanup();
+    const worker = try directory.startWith("db", wholeFile, .{ .find = nothing, .better = worded });
+    defer worker.stop();
+    try worker.findLyrics(4, .{ .title = "a" }, .{});
+    var first = try await(worker);
+    defer first.deinit(gpa);
+    try testing.expectEqual(.missing, try first.lyrics.found);
+    var second = try await(worker);
+    defer second.deinit(gpa);
+    try testing.expectEqual(4, second.better.sequence);
+    try testing.expectEqualStrings("words", second.better.found.lines[0].text);
+}
+
+test "the second look gives way to a choice, which a person waits for" {
+    entered.reset();
+    release.reset();
+    var directory: Directory = try .init();
+    defer directory.tmp.cleanup();
+    const worker = try directory.startWith("db", wholeFile, .{ .find = nothing, .better = wordedLater });
+    defer worker.stop();
+    defer release.set(io);
+    try worker.findLyrics(1, .{ .title = "a" }, .{});
+    var first = try await(worker);
+    defer first.deinit(gpa);
+    try entered.waitTimeout(io, .{ .duration = .{ .raw = .fromMilliseconds(deadline_ms), .clock = .awake } });
+    try worker.markNoLyrics(5, .{ .title = "b" });
+    release.set(io);
+    var answer = try await(worker);
+    defer answer.deinit(gpa);
+    try testing.expectEqual(5, answer.decided.number);
+    // The next song has its second look.
+    try worker.findLyrics(2, .{ .title = "c" }, .{});
+    var second = try await(worker);
+    defer second.deinit(gpa);
+    try testing.expectEqual(2, second.lyrics.sequence);
+    var better = try await(worker);
+    defer better.deinit(gpa);
+    try testing.expectEqual(2, better.better.sequence);
 }
 
 test "an edit that cannot be written is reported" {

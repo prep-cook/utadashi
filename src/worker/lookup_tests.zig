@@ -95,6 +95,8 @@ pub const Bench = struct {
     cancelled: bool = false,
     /// The song changes while the first request is answered.
     change_song: bool = false,
+    /// `lookUp` goes on to the second look, and answers with what that found.
+    twice: bool = false,
 
     pub fn init(self: *Bench) !void {
         self.* = .{ .tmp = testing.tmpDir(.{}) };
@@ -160,7 +162,12 @@ pub const Bench = struct {
             .track = track,
             .patience = self.patience,
         };
-        return one.run(Lookup.search);
+        var answer = try one.run(Lookup.search);
+        if (self.twice) if (try one.better()) |found| {
+            answer.lyrics.deinit(gpa);
+            answer = .{ .lyrics = found };
+        };
+        return answer;
     }
 
     /// Looks `track` up and expects the first line, from `provider`, after `requests`.
@@ -574,15 +581,6 @@ test "among equally good results of one source the word-timed one is taken" {
     var answer = try bench.lookUp(playing);
     defer answer.lyrics.deinit(gpa);
     try testing.expectEqualStrings("2", answer.lyrics.song.?.id);
-}
-
-test "a result further from the length is not asked for after line times" {
-    var bench: Bench = undefined;
-    try bench.init();
-    defer bench.deinit();
-    const two = comptime neteaseSong("1", "270000") ++ "," ++ neteaseSong("2", "275000");
-    bench.replies = &.{ neteaseFound(two), .{ .at = "yv=1&id=1", .body = netease_line.body }, netease_words, kugou_none, lrclib_none };
-    try bench.expect(playing, .netease, "网易一行", 3);
 }
 
 test "the shift comes from the lyrics shown, also when their choice is not saved" {

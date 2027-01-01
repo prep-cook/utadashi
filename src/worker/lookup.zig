@@ -10,6 +10,7 @@ const source = @import("source");
 const storage = @import("store");
 const translation = @import("translation.zig");
 const amll = @import("amll.zig");
+const words = @import("words.zig");
 const Script = @import("script.zig").Script;
 
 const match = lyrics.match;
@@ -27,7 +28,7 @@ const patience_ms: types.Ms = 3_000;
 const rest_ms: types.Ms = 5 * std.time.ms_per_min;
 
 /// Lengths are compared by steps of this: the nearest step wins, and word times decide
-/// only within one.
+/// within one, and beyond it for the same recording.
 const step_ms = 1_500;
 /// Lengths this far apart belong to different cuts, as the matcher has it.
 const far_ms = 8_000;
@@ -36,9 +37,11 @@ const beside: SongId = .{ .provider = .local, .id = "" };
 
 /// The online part of a lookup, which tests of the worker replace.
 pub const Find = *const fn (lookup: *Lookup) anyerror!types.Answer;
+/// The second look, which they replace too.
+pub const Better = *const fn (lookup: *Lookup) anyerror!?types.Lyrics;
 
 /// A provider's lyric text, and whether the provider rather than the cache gave it.
-const Got = struct { payload: types.Payload, fresh: bool };
+pub const Got = struct { payload: types.Payload, fresh: bool };
 
 /// What is known of a song's lyrics once its provider or the cache was asked.
 const Known = union(enum) {
@@ -48,10 +51,14 @@ const Known = union(enum) {
     instrumental,
 };
 
+/// Lyrics of high confidence, and the step of the nearest length that their times fit.
+const Best = struct { candidate: types.Candidate, got: Got, step: u64 };
+
 /// What the sources gave for the track so far.
-const Finds = struct {
-    /// The nearest match of high confidence with lyrics.
-    best: ?struct { candidate: types.Candidate, got: Got, step: u64 } = null,
+pub const Finds = struct {
+    best: ?Best = null,
+    /// `best` is on the screen, so only what runs with it takes its place.
+    shown: bool = false,
     /// Matches of low confidence, not asked for yet.
     low: std.ArrayList(SongId) = .empty,
     /// The songs in `best` and `low` and those that had nothing.
@@ -107,6 +114,8 @@ pub const Lookup = struct {
     patience: types.Ms = patience_ms,
     /// On the monotonic clock, once lyrics are held: no request lasts beyond it.
     deadline: ?types.Ms = null,
+    /// What `run` answered with, where that was the matcher's choice and times lines only.
+    held: ?struct { song: SongId, got: Got } = null,
 
     /// A person's decision wins, then the file beside the audio, then the song the URL
     /// names, then what the matcher chose before, as far as the cache has it, then
@@ -145,12 +154,22 @@ pub const Lookup = struct {
         if (self.state.choice) |choice| {
             if (choice.song.provider != .local) {
                 if (self.cached(choice.song)) |hit| {
-                    if (hit == .lyrics) return self.accept(choice.song, .{ .payload = hit.lyrics, .fresh = false });
+                    if (hit == .lyrics) return self.again(choice.song, .{ .payload = hit.lyrics, .fresh = false });
                 }
             }
         }
         return find(self);
     }
+
+    /// The matcher's choice of before. It is held for `better`, unless someone shifted it.
+    fn again(self: *Lookup, song: SongId, got: Got) !types.Answer {
+        const answer = try self.accept(song, got);
+        if (answer.lyrics.adjustment == 0 and !words.timed(answer.lyrics.lines)) self.held = .{ .song = song, .got = got };
+        return answer;
+    }
+
+    /// Word times in place of what `run` answered with. Null when there is nothing better.
+    pub const better = words.better;
 
     /// Asks the online sources, as few times as it takes. The second query goes to all of
     /// them when the first turned up no lyrics, and else to those that had nothing that
@@ -160,18 +179,27 @@ pub const Lookup = struct {
     /// and 43 requests.
     pub fn search(self: *Lookup) !types.Answer {
         var finds: Finds = .{};
+        if (try self.seek(&finds)) |answer| return answer;
+        if (finds.instrumental) return .missing;
+        const best = finds.best orelse return self.nothing();
+        if (!timesWords(best.got)) try words.noteAsked(self, best.candidate.song);
+        return self.accept(best.candidate.song, best.got);
+    }
+
+    /// Leaves what the sources have in `finds`. Returns an answer only for a match of low
+    /// confidence, where there is no other.
+    pub fn seek(self: *Lookup, finds: *Finds) !?types.Answer {
         for (try match.queries(self.arena, self.track)) |query| {
-            const answered = try self.ask(query, &finds);
-            if (finds.instrumental) return .missing;
+            const answered = try self.ask(query, finds);
+            if (finds.instrumental) return null;
             if (finds.best == null) {
-                if (try self.doubtful(&finds)) |answer| return answer;
+                if (try self.doubtful(finds)) |answer| return answer;
             }
             // When no source answered, none is asked again.
             if (finds.settled() or !answered) break;
             if (finds.best != null) for (finds.seen.items) |song| finds.done.insert(song.provider);
         }
-        const best = finds.best orelse return self.nothing();
-        return self.accept(best.candidate.song, best.got);
+        return null;
     }
 
     /// Asks each source that may better `finds`. Returns whether one answered.
@@ -248,27 +276,49 @@ pub const Lookup = struct {
             if (!self.mayBetter(finds, candidate)) continue;
             try finds.seen.append(self.arena, song);
             const step = self.stepOf(candidate);
-            const nearer = if (finds.best) |best| step < best.step else true;
             switch (try self.known(song)) {
                 .lyrics => |got| {
-                    if (!nearer and !timesWords(got)) continue;
                     if (try self.repeatsRefused(got.payload)) continue;
-                    finds.best = .{ .candidate = candidate, .got = got, .step = step };
+                    const fits = try self.takesPlace(finds, got, step) orelse continue;
+                    finds.best = .{ .candidate = candidate, .got = got, .step = fits };
                     if (self.deadline == null) self.deadline = self.monotonic() + self.patience;
                 },
                 // A nearer song without words: what others sing to it is not this one.
-                .instrumental => finds.instrumental = nearer,
+                .instrumental => finds.instrumental = if (finds.best) |best| step < best.step else true,
                 .none => {},
             }
         }
+    }
+
+    /// The step for `got` to take the place of the best, null when that one stays. The
+    /// nearer length wins, and word times within a step. Word times of another length win
+    /// too where their lines start with those of the nearer: that is the same recording.
+    fn takesPlace(self: *Lookup, finds: *Finds, got: Got, step: u64) !?u64 {
+        const best = if (finds.best) |*held| held else return step;
+        const nearer = step < best.step;
+        if (timesWords(got) == timesWords(best.got)) return if (nearer) step else null;
+        if (timesWords(got)) {
+            if (step <= best.step and !finds.shown) return step;
+            return if (try self.together(best.got, got)) best.step else null;
+        }
+        if (!nearer) return null;
+        if (!try self.together(got, best.got)) return step;
+        best.step = step;
+        return null;
+    }
+
+    fn together(self: *Lookup, plain: Got, worded: Got) !bool {
+        const lines = (try lyrics.payload.parse(self.arena, plain.payload)).lines;
+        return words.together(lines, (try lyrics.payload.parse(self.arena, worded.payload)).lines);
     }
 
     /// Whether the lyrics of `candidate`, of high confidence, could be better than the best.
     fn mayBetter(self: *const Lookup, finds: *const Finds, candidate: types.Candidate) bool {
         const best = finds.best orelse return true;
         const step = self.stepOf(candidate);
-        if (step != best.step) return step < best.step;
+        if (step < best.step) return true;
         if (timesWords(best.got) or candidate.song.provider == .lrclib) return false;
+        if (step > best.step) return true;
         // Sources name albums in their own ways, so only one source's are compared.
         const album = self.track.album;
         return album.len == 0 or best.candidate.song.provider != candidate.song.provider or
@@ -394,6 +444,14 @@ pub const Lookup = struct {
         return .{ .lyrics = .{ .payload = payload orelse return .none, .fresh = true } };
     }
 
+    /// Whether a source that is on is not asked for now.
+    pub fn resting(self: *const Lookup) bool {
+        const rests = self.rests orelse return false;
+        return for (self.sources) |setting| {
+            if (setting.enabled and self.monotonic() < rests.get(setting.provider)) break true;
+        } else false;
+    }
+
     /// A provider that could not be asked does not stop the others.
     pub fn unanswered(self: *Lookup, provider: types.Provider, err: anyerror) !void {
         try noted(provider, err);
@@ -443,7 +501,7 @@ pub const Lookup = struct {
     }
 
     /// Saves what was accepted and makes the answer of it.
-    fn accept(self: *Lookup, song: SongId, got: Got) !types.Answer {
+    pub fn accept(self: *Lookup, song: SongId, got: Got) !types.Answer {
         if (got.fresh) self.remember(song, got.payload);
         var found = try amll.replacement(self, song, got.payload.translation) orelse service: {
             var parsed = try lyrics.payload.parse(self.gpa, got.payload);
@@ -524,7 +582,7 @@ const Order = struct {
     }
 };
 
-fn timesWords(got: Got) bool {
+pub fn timesWords(got: Got) bool {
     return got.payload.format != .lrc;
 }
 
@@ -536,5 +594,5 @@ fn contains(songs: []const SongId, song: SongId) bool {
 }
 
 test {
-    _ = .{ @import("lookup_tests.zig"), @import("lookup_bounds_tests.zig"), @import("lookup_length_tests.zig"), @import("lookup_qqmusic_tests.zig"), @import("lookup_amll_tests.zig") };
+    _ = .{ @import("lookup_tests.zig"), @import("lookup_bounds_tests.zig"), @import("lookup_length_tests.zig"), @import("lookup_qqmusic_tests.zig"), @import("lookup_amll_tests.zig"), @import("words_tests.zig") };
 }

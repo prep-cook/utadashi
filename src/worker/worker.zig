@@ -23,6 +23,8 @@ pub const FileState = source.local.FileState;
 pub const Result = union(enum) {
     /// `sequence` is the request's, so the caller can drop a stale answer.
     lyrics: struct { sequence: u64, found: anyerror!types.Answer },
+    /// Follows `lyrics` of the same number when the second look found word times.
+    better: struct { sequence: u64, found: types.Lyrics },
     placement: anyerror!?types.Placement,
     save_failed: anyerror,
     /// The settings file could not be written; not said again until a write has succeeded.
@@ -46,6 +48,7 @@ pub const Result = union(enum) {
                 .lyrics => |*found| found.deinit(gpa),
                 .missing, .offline => {},
             } else |_| {},
+            .better => |*result| result.found.deinit(gpa),
             .placement => |loaded| if (loaded) |maybe| {
                 if (maybe) |placement| gpa.free(placement.output);
             } else |_| {},
@@ -59,6 +62,7 @@ pub const Result = union(enum) {
 pub const Options = struct {
     /// The online part of a lookup.
     find: lookup.Find = Lookup.search,
+    better: lookup.Better = Lookup.better,
     network: source.http.Client.Options = .{},
     /// The reader's locale, which decides the script of Chinese lyrics when the
     /// settings leave it to the system. Borrowed for as long as the worker runs.
@@ -128,6 +132,7 @@ pub const Worker = struct {
     database: [:0]u8,
     parse: source.local.Parse,
     find: lookup.Find,
+    better: lookup.Better,
     network: source.http.Client.Options,
     /// Only the worker thread uses these.
     script: Script,
@@ -141,6 +146,8 @@ pub const Worker = struct {
     newest: std.atomic.Value(u64) = .init(0),
     /// The number of the lookup in hand. Only the worker thread uses it.
     running: u64 = 0,
+    /// Edits queued that are answered: a person waits for them in a window.
+    awaited: std.atomic.Value(u32) = .init(0),
     thread: std.Thread,
 
     /// Guards every field below.
@@ -184,6 +191,7 @@ pub const Worker = struct {
             .database = path,
             .parse = parse,
             .find = options.find,
+            .better = options.better,
             .network = options.network,
             .script = .{ .target = null },
             .files = files,
@@ -282,6 +290,7 @@ pub const Worker = struct {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         try self.edits.append(self.gpa, .{ .arena = arena.state, .track = track_copy, .number = number, .change = change_copy });
+        if (number != null) _ = self.awaited.fetchAdd(1, .release);
         self.wake.signal(self.io);
     }
 
@@ -386,6 +395,7 @@ pub const Worker = struct {
                     break :failed null;
                 } else |err| err;
                 if (made.number) |number| {
+                    _ = self.awaited.fetchSub(1, .release);
                     self.push(.{ .decided = .{ .number = number, .failure = failure } });
                 } else if (failure) |err| self.push(.{ .save_failed = err });
             },
@@ -411,6 +421,11 @@ pub const Worker = struct {
                     .track = request.track,
                 };
                 self.push(.{ .lyrics = .{ .sequence = request.sequence, .found = one.run(self.find) } });
+                // Lyrics of before are on the screen by now, and word times may take their place.
+                one.cancelled = .{ .context = self, .check = givesWay };
+                if (self.better(&one)) |found| {
+                    if (found) |words| self.push(.{ .better = .{ .sequence = request.sequence, .found = words } });
+                } else |err| if (err != error.Cancelled) std.log.warn("no word times looked for: {t}", .{err});
             },
         };
     }
@@ -495,6 +510,12 @@ pub const Worker = struct {
     fn isStale(context: *const anyopaque) bool {
         const self: *const Worker = @ptrCast(@alignCast(context));
         return self.newest.load(.acquire) != self.running;
+    }
+
+    /// Whether the second look is to stop: also for what a person waits for.
+    fn givesWay(context: *const anyopaque) bool {
+        const self: *const Worker = @ptrCast(@alignCast(context));
+        return self.awaited.load(.acquire) > 0 or isStale(self);
     }
 
     fn push(self: *Worker, result: Result) void {

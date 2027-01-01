@@ -176,6 +176,9 @@ pub const App = struct {
                 // A stale answer is dropped by the session; a new one shows in the next picture.
                 if (self.current.deliver(answer.sequence, found)) self.current.retryLater(bus.monotonicMs());
             },
+            .better => |better| if (self.current.improve(better.sequence, better.found)) |shifted| {
+                try self.jobs.adjust(self.current.track.?, shifted.song, shifted.adjustment);
+            },
             .save_failed => |err| std.log.warn("not saved: {t}", .{err}),
             .settings_unsaved => control.tell(self.connection, self.settings.shown.language.resolve(self.system_language), .settings_not_saved),
             .system => |system| self.windows.system = system,
