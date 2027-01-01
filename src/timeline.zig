@@ -31,11 +31,13 @@ pub fn at(lyrics: types.Lyrics, position: Ms) Cue {
     if (started == 0) return counting(cue, 0, position);
 
     const line = lyrics.lines[started - 1];
+    // Some services stretch a line with word times over the wait, to where the next starts.
+    const end = if (line.words.len > 0) @min(line.end, line.words[line.words.len - 1].end) else line.end;
     if (cue.next) |start| {
-        if (position >= line.end and start - line.end >= counted_gap_ms) return counting(cue, line.end, position);
+        if (position >= end and start - end >= counted_gap_ms) return counting(cue, end, position);
     }
     cue.line = started - 1;
-    if (position < line.end) cue.next = earlier(cue.next, line.end);
+    if (position < end) cue.next = earlier(cue.next, end);
 
     if (line.words.len == 0) {
         cue.sung = .{ .to = line.text.len, .fraction = elapsed(line.start, line.end, position) };
@@ -126,6 +128,18 @@ test "a wait of five seconds or more is counted down in whole seconds, rounded u
         try testing.expectEqual(case[1], cue.countdown);
         try testing.expectEqual(case[2], cue.next);
     }
+}
+
+test "a wait starts after the last word, though the line lasts until the next" {
+    const lyrics: types.Lyrics = .{ .arena = .{}, .lines = &.{
+        .{ .start = 1000, .end = 20_000, .text = "a", .words = &.{.{ .start = 1000, .end = 3000, .from = 0, .to = 1 }} },
+        .{ .start = 20_000, .end = 24_000, .text = "b", .words = &.{.{ .start = 20_000, .end = 21_000, .from = 0, .to = 1 }} },
+        .{ .start = 24_000, .end = 25_000, .text = "c" },
+    } };
+    try testing.expectEqual(Cue{ .line = 0, .sung = .{ .to = 1, .fraction = 0.5 }, .next = 3000 }, at(lyrics, 2000));
+    try testing.expectEqual(Cue{ .countdown = 17, .next = 4000 }, at(lyrics, 3000));
+    // 3 s: the line stays.
+    try testing.expectEqual(Cue{ .line = 1, .sung = .{ .to = 1, .fraction = 1 }, .next = 24_000 }, at(lyrics, 21_000));
 }
 
 test "a line without word times fills by elapsed time" {
