@@ -28,6 +28,7 @@ DEPEND="
 	dev-libs/glib:2
 	dev-libs/wayland
 	media-libs/fontconfig
+	media-libs/freetype
 	net-misc/curl
 	sys-apps/dbus
 	x11-libs/cairo

@@ -289,6 +289,12 @@ fn contrast(a: u24, b: u24) f64 {
     return @max(x, y) / @min(x, y);
 }
 
+/// The places within a pixel, along either axis, where Cairo draws a glyph. It goes to the
+/// nearest one.
+pub const glyph_places = 4;
+/// FreeType's units in a pixel.
+pub const outline_units = 64;
+
 /// Pixels composited and rows blurred at once, and columns whose colours are worked out at a time.
 pub const blit_lanes = 8;
 pub const blit_chunk = 256;

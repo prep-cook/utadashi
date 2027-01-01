@@ -6,7 +6,7 @@
 
 - 面板需要 layer-shell 协议。KWin 以外的合成器没有测试过。
 - 系统托盘，用来显示托盘图标。
-- 运行：D-Bus、Expat、OpenCC、libcurl、SQLite、Pango 和 cairo、Fontconfig、Wayland 客户端库；设置和选择歌词窗口另需 GTK 4。
+- 运行：D-Bus、Expat、OpenCC、libcurl、SQLite、Pango 和 cairo、FreeType、Fontconfig、Wayland 客户端库；设置和选择歌词窗口另需 GTK 4。
 - 构建：上述库（GTK 除外）的开发文件、`pkg-config`、`wayland-scanner`，以及 1.45 以上的 `wayland-protocols`。
 
 把 `~/.local/bin` 加入 `PATH`，才能直接输入 `utadashi`，或从应用启动器打开。

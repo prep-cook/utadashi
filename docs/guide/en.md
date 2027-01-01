@@ -6,7 +6,7 @@
 
 - The panel needs the layer-shell protocol. Compositors other than KWin have not been tested.
 - A system tray, for the tray icon.
-- To run: D-Bus, Expat, OpenCC, libcurl, SQLite, Pango with cairo, Fontconfig and the Wayland client library; the settings and lyric choosing windows also need GTK 4.
+- To run: D-Bus, Expat, OpenCC, libcurl, SQLite, Pango with cairo, FreeType, Fontconfig and the Wayland client library; the settings and lyric choosing windows also need GTK 4.
 - To build: the development files of these libraries except GTK, `pkg-config`, `wayland-scanner` and `wayland-protocols` 1.45 or later.
 
 Add `~/.local/bin` to your `PATH` to run `utadashi` by name and to start it from the application launcher.

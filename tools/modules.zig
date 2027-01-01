@@ -25,7 +25,7 @@ pub const all = [_]Module{
     .{ .name = "source", .imports = &.{ "types", "lyrics" }, .libraries = &.{"libcurl"} },
     .{ .name = "store", .imports = &.{ "types", "preferences" }, .libraries = &.{"sqlite3"} },
     .{ .name = "worker", .imports = &.{ "types", "preferences", "lyrics", "source", "store" } },
-    .{ .name = "paint", .imports = &.{"types"}, .libraries = &.{"pangocairo"} },
+    .{ .name = "paint", .imports = &.{"types"}, .libraries = &.{ "pangocairo", "freetype2" } },
     .{ .name = "overlay", .imports = &.{"types"}, .libraries = &.{"wayland-client"} },
     .{ .name = "link", .imports = &.{ "types", "preferences" } },
     .{ .name = "windows", .imports = &.{ "types", "preferences", "session", "worker", "link" } },

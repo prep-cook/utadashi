@@ -18,6 +18,7 @@ const headers = [_]struct { library: []const u8, starts: []const []const u8 }{
     .{ .library = "libcurl", .starts = &.{"curl/"} },
     .{ .library = "sqlite3", .starts = &.{"sqlite3"} },
     .{ .library = "pangocairo", .starts = &.{ "pango/", "cairo" } },
+    .{ .library = "freetype2", .starts = &.{"freetype/"} },
     .{ .library = "fontconfig", .starts = &.{"fontconfig/"} },
     .{ .library = "wayland-client", .starts = &.{"wayland-"} },
 };

@@ -6,7 +6,7 @@
 
 - 面板需要 layer-shell 協定。KWin 以外的合成器沒有測試過。
 - 系統匣，用來顯示系統匣圖示。
-- 執行：D-Bus、Expat、OpenCC、libcurl、SQLite、Pango 和 cairo、Fontconfig、Wayland 用戶端函式庫；設定和選擇歌詞視窗另需 GTK 4。
+- 執行：D-Bus、Expat、OpenCC、libcurl、SQLite、Pango 和 cairo、FreeType、Fontconfig、Wayland 用戶端函式庫；設定和選擇歌詞視窗另需 GTK 4。
 - 建置：上述函式庫（GTK 除外）的開發檔案、`pkg-config`、`wayland-scanner`，以及 1.45 以上的 `wayland-protocols`。
 
 把 `~/.local/bin` 加入 `PATH`，才能直接輸入 `utadashi`，或從應用程式啟動器開啟。

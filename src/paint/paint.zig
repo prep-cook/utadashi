@@ -470,6 +470,7 @@ test {
     _ = @import("tests.zig");
     _ = @import("scroll_tests.zig");
     _ = @import("context_tests.zig");
+    _ = @import("glyphs_tests.zig");
     _ = @import("radius_tests.zig");
     _ = @import("width_tests.zig");
 }

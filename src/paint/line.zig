@@ -6,6 +6,7 @@ const c = @import("c");
 const types = @import("types");
 const tokens = @import("tokens.zig");
 const blit = @import("blit.zig");
+const glyph_ink = @import("glyphs.zig");
 const shadows = @import("shadow.zig");
 
 /// A horizontal stretch from the left edge of the text, in logical pixels.
@@ -186,7 +187,7 @@ pub const Line = struct {
         defer c.cairo_destroy(cr);
         c.cairo_translate(cr, @floatFromInt(-box.left), @floatFromInt(-box.top));
         c.cairo_scale(cr, scale, scale);
-        c.pango_cairo_show_layout(cr, self.layout);
+        glyph_ink.draw(cr, self.layout, mask);
         c.cairo_surface_flush(surface);
         self.glyphs = .{ .mask = mask, .whole = whole, .scale = scale };
         return mask;

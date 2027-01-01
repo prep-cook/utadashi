@@ -38,7 +38,13 @@ pub fn build(b: *std.Build) void {
         built[i] = createModule(b, row, target, optimize);
         main.addImport(row.name, built[i]);
         const tests = b.addTest(.{ .name = row.name, .root_module = built[i] });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
+        const run_tests = b.addRunArtifact(tests);
+        if (std.mem.eql(u8, row.name, "paint")) {
+            // Where fontconfig looks for its `fonts.conf` first.
+            run_tests.setCwd(b.path("."));
+            run_tests.setEnvironmentVariable("FONTCONFIG_PATH", "tests/data");
+        }
+        test_step.dependOn(&run_tests.step);
     }
     for (modules.all, 0..) |row, i| {
         for (row.imports) |import| built[i].addImport(import, built[indexOf(import)]);

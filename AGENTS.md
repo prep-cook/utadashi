@@ -25,7 +25,7 @@ utadashi floats synced lyrics over a Wayland desktop. It is one resident Zig 0.1
 | `source` | Local files, lyric services and covers | `types`, `lyrics` | libcurl |
 | `store` | Settings, autostart and KWin blur files, cache, choices, offsets, panel state | `types`, `preferences` | SQLite |
 | `worker` | The worker thread, the search thread and their queues | `types`, `preferences`, `lyrics`, `source`, `store` | none |
-| `paint` | Drawing one frame into a buffer | `types` | Pango, Cairo |
+| `paint` | Drawing one frame into a buffer | `types` | Pango, Cairo, FreeType |
 | `overlay` | Surface, input, scale, outputs | `types` | libwayland |
 | `link` | The socket between the two programs and its messages | `types`, `preferences` | none |
 | `windows` | Starting the settings program, what its messages change, and what it is told | `types`, `preferences`, `session`, `worker`, `link` | none |
