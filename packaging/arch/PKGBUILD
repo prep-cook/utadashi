@@ -13,8 +13,7 @@ makedepends=('pkgconf' 'wayland-protocols' 'zig>=0.17.1')
 # Some tests measure text.
 checkdepends=('noto-fonts' 'noto-fonts-cjk')
 source=("$url/releases/download/v$_version/$pkgname-$_version.tar.gz")
-# updpkgsums fills this in once the archive is published.
-sha256sums=('SKIP')
+sha256sums=('5d4c45c8a1d742de84c76f8a6ff9076be8f67647c9d09778d6f73cc8ef5f73ef')
 
 _options=(-Doptimize=ReleaseSafe -Dcpu=baseline)
 
